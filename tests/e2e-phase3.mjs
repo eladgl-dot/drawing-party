@@ -80,6 +80,11 @@ ok("no secret word on TV during countdown", (await tvLeaks(w1)).length === 0);
 await tab.waitForSelector("#gCount", { state: "hidden", timeout: 6000 });
 await tv.waitForSelector("#hud", { state: "visible", timeout: 3000 });
 ok("tablet shows word 1 at the top", (await tab.textContent("#gWord")).startsWith(w1[0]));
+const t0 = plain(await tab.textContent("#gTimer"));
+ok("3 words → 3 × 60 s on the clock", /^(3:00|2:5\d)$/.test(t0), t0);
+ok("word is large (≥ 40px)", (await tab.$eval("#gWord", (e) => parseFloat(getComputedStyle(e).fontSize))) >= 40);
+ok("test options ⚙️ hidden during a game", !(await tab.isVisible("#setBtn")));
+ok("undo says 'צעד אחורה'", (await tab.textContent("#undo")).includes("צעד אחורה"));
 ok("TV shows the drawer and team", (await tv.textContent("#hTeam")).includes("אבא") && (await tv.textContent("#hTeam")).includes("האדומים"));
 ok("TV shows the timer", await tv.isVisible("#hClock"));
 ok("TV shows the category hint (setting on)", (await tv.isVisible("#hCat")) && (await tv.textContent("#hCat")).includes("קטגוריה"));
@@ -109,6 +114,20 @@ ok("back: TV shows word 1's drawing again", (await tvItems()) === 1);
 await tab.click("#gHot");
 await tv.waitForSelector(".emoji", { timeout: 2000 }).catch(() => {});
 ok("hot: 🔥 flashes on the TV", (await tv.textContent("body")).includes("🔥"));
+ok("hot: button shows ×1 on the tablet", plain(await tab.textContent("#gHot .badge")) === "×1");
+ok("hot: 'חם!' flashes on the tablet", (await tab.isVisible("#gFlash")) && (await tab.textContent("#gFlash")).includes("חם!"));
+await shot(tab, "p3-tablet-hot");
+
+// TV disconnects → the game pauses by itself; continue waits for the TV (or "without TV")
+await T(() => { window.__dpNoTv = true; window.__dp.play.tvLost(); });
+await tab.waitForTimeout(200);
+ok("TV lost: pause menu opens", await tab.isVisible("#gPauseScr"));
+ok("TV lost: notice shown", await tab.isVisible("#gTvLost"));
+ok("TV lost: continue is off", await tab.isDisabled("#gResume"));
+await shot(tab, "p3-tablet-tvlost");
+await T(() => { window.__dpNoTv = false; window.__dp.play.tvBack(); });
+ok("TV back: continue is on again", !(await tab.isDisabled("#gResume")) && !(await tab.isVisible("#gTvLost")));
+await tab.click("#gResume");
 
 await tab.click("#gPause");
 await tv.waitForTimeout(300);
@@ -144,7 +163,7 @@ const w2 = await words();
 ok("turn 2 words are new", w2.every((w) => !w1.includes(w)), w2.join(","));
 await stroke(0.3, 0.3, 0.7, 0.3);
 ok("no secret word on TV in turn 2", (await tvLeaks(w2)).length === 0);
-await tv.waitForSelector("#scrBetween", { state: "visible", timeout: 14000 });
+await tv.waitForSelector("#scrBetween", { state: "visible", timeout: 36000 });   // kids 10 s × 3 words
 ok("time up → between turns by itself", true);
 ok("time up: nothing guessed", plain(await tv.textContent("#bTitle")).includes("0 מתוך 3"));
 
@@ -176,6 +195,22 @@ await tab.click("#gPause"); await tab.click("#gQuit");
 await tv.waitForSelector("#scrWin", { state: "visible", timeout: 3000 });
 ok("1 player: end screen shows the points, not a winner", plain(await tv.textContent("#winWho")).includes("0 נקודות"));
 await tab.click("#gToSetup");
+
+// ---------- leave a game to the main menu from the "pass the tablet" screen ----------
+await tab.click("[data-act=start]");
+await tab.waitForSelector("#gPass", { state: "visible", timeout: 3000 });
+ok("⏸ shown on the pass screen", await tab.isVisible("#gPause"));
+await tab.click("#gPause");
+await tab.click("#gOptDark");                       // an option while paused on the pass screen (no turn yet)
+await tv.waitForTimeout(300);
+ok("pause on pass screen: option works, TV stays on the pass screen", await tv.isVisible("#scrPass"));
+await tab.click("#gOptDark");
+await shot(tab, "p3-tablet-pause-menu");
+await tab.click("#gExit");
+await tab.waitForSelector("#setup", { state: "visible", timeout: 3000 }).catch(() => {});
+ok("🏠 exit returns to the main menu", (await tab.isVisible("#setup")) && !(await T(() => window.__dp.play.running)));
+await tv.waitForSelector("#wait", { state: "visible", timeout: 3000 }).catch(() => {});
+ok("exit: TV waits again", await tv.isVisible("#wait"));
 
 ok("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();

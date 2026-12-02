@@ -263,7 +263,7 @@ relay.onState((st) => {
   const live = st.scr === "draw" || st.scr === "pause";
   $("hud").hidden = $("hScores").hidden = !live;
   $("hCat").hidden = true;
-  $("dbg").hidden = !(LIVE.has(st.scr) || st.scr === "setup");   // test info only where it does not cover the game
+  $("dbg").hidden = !(st.debug || st.scr === "setup" || st.scr === "free");   // test info: waiting screens, or always in debug mode
   if (st.scr !== "between") stopReplay();
   if (st.scr === "setup") { only("wait"); $("waitText").textContent = "מכינים את המשחק בטאבלט…"; }
   else if (st.scr === "free") only(null);

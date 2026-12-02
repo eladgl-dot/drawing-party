@@ -131,3 +131,6 @@ export function standings(run) {
   const top = order.length ? order[0].score : 0;
   return { order, winners: order.filter((x) => x.score === top).map((x) => x.teamId) };
 }
+
+/** Turn length: the age group's seconds per word × words in the turn (60 s per word when unset). */
+export const turnSeconds = (perWord, count) => (perWord || 60) * Math.max(1, count || 1);

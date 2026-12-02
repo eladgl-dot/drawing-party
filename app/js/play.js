@@ -3,8 +3,9 @@
 // The TV state (relay.setState) never holds the secret word while a turn runs.
 import {
   newRun, pickWords, newTurn, currentWord, turnDone, guessed, skip, back, finishTurn,
-  applyResult, runOver, standings, turnsPerCycle,
+  applyResult, runOver, standings, turnsPerCycle, turnSeconds,
 } from "./game.js";
+import { FLAME, SNOW } from "./icons.js";
 import { CATEGORIES, playingTeams } from "./setup.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -17,7 +18,7 @@ export const mmss = (ms) => {
 };
 const COUNT_MS = 3000;
 
-export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, stopGesture = () => {} }) {
+export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, stopGesture = () => {}, hasTv = () => true }) {
   // ---------- DOM ----------
   const draw = document.getElementById("drawScreen");
   draw.insertAdjacentHTML("beforeend", `
@@ -28,12 +29,11 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     </div>
     <div class="side l" id="gActs" hidden>
       <button class="act ok" id="gGuessed">✔ ניחשו!</button>
-      <button class="act" id="gHot" title="חם">🔥</button>
-      <button class="act" id="gCold" title="קר">🧊</button>
+      <button class="act hc hot" id="gHot" title="חם – מתקרבים!">${FLAME()}<span>חם</span><b class="badge" hidden></b></button>
+      <button class="act hc cold" id="gCold" title="קר – מתרחקים">${SNOW()}<span>קר</span><b class="badge" hidden></b></button>
       <button class="act" id="gEnd">⏹ סיום תור</button>
-    </div>`);
-  draw.querySelector(".corner").insertAdjacentHTML("afterbegin",
-    `<button class="fab" id="gPause" title="הפסקה" hidden>⏸</button>`);
+    </div>
+    <div class="hcflash" id="gFlash" hidden></div>`);
   document.body.insertAdjacentHTML("beforeend", `
     <div class="gscr" id="gPass" hidden>
       <div class="sub">תנו את הטאבלט ל־</div><div class="who" id="gPassWho"></div>
@@ -41,14 +41,22 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
       <button class="go" id="gReady">אני מוכן!</button>
     </div>
     <div class="gscr" id="gCount" hidden><div class="num" id="gCountNum">3</div><div class="sub" id="gCountWord"></div></div>
+    <button class="act gpause" id="gPause" title="הפסקה ותפריט" hidden>⏸ הפסקה</button>
     <div class="gscr dark" id="gPauseScr" hidden>
       <div class="who">⏸ הפסקה</div>
+      <div class="tvlost" id="gTvLost" hidden>
+        <span>📺 הטלוויזיה התנתקה – המשחק עוצר</span>
+        <div class="castbtn" title="חיבור מחדש לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
+        <span class="small">לחצו על כפתור השידור ובחרו את הטלוויזיה</span>
+      </div>
       <div class="menu">
         <button class="go" id="gResume">▶ המשך</button>
+        <button class="linkbtn" id="gNoTv" hidden>המשך בלי טלוויזיה</button>
         <label><span>רמז קטגוריה בטלוויזיה</span><input type="checkbox" id="gOptCat"></label>
         <label><span>כפתורי חם/קר</span><input type="checkbox" id="gOptHot"></label>
         <label><span>טלוויזיה כהה</span><input type="checkbox" id="gOptDark"></label>
-        <button class="btn2" id="gQuit">🏁 סיום המשחק</button>
+        <button class="btn2" id="gQuit">🏁 סיום המשחק והצגת המנצחים</button>
+        <button class="btn2" id="gExit">🏠 יציאה לתפריט הראשי</button>
       </div>
     </div>
     <div class="gscr dark" id="gBetween" hidden>
@@ -69,6 +77,9 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   let snap = null;          // setup at the start of the run (teams and players stay fixed during a run)
   let run = null, rid = "", turn = null, phase = "idle";
   let ends = 0, left = 0, timerOn = true, goAt = 0, flash = null, tick = null, lastState = null;
+  let pausedFrom = null;                  // the screen the pause menu covers: "draw" | "pass" | "between"
+  let tvLost = false, noTvOk = false;     // TV disconnected / players chose to go on without it
+  let hc = { hot: 0, cold: 0 };           // hot/cold presses on this word (badge on the button)
 
   const teamInfo = (id) => { const t = snap.teams.find((x) => x.id === id); return { id, name: t.name, color: t.color }; };
   const player = (id) => snap.players.find((p) => p.id === id) || { name: "?", age: "adult" };
@@ -83,7 +94,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     };
   }
   function publish(st) {
-    lastState = JSON.parse(JSON.stringify({ ...st, dark: !!settings().tvDark, t: relay.now() }));   // no undefined for Firebase
+    lastState = JSON.parse(JSON.stringify({ ...st, dark: !!settings().tvDark, debug: !!settings().debug, t: relay.now() }));   // no undefined for Firebase
     relay.setState(lastState);
   }
 
@@ -93,6 +104,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     snap.teams = playingTeams(snap);              // teams nobody is in sit this game out
     run = newRun(snap);
     rid = Date.now().toString(36);
+    tvLost = false; noTvOk = false; pausedFrom = null;
     forgetCanvases();
     relay.clearCanvases();
     guardOn();
@@ -113,6 +125,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   function ready() {
     if (phase !== "pass") return;
+    if (tvLost && !noTvOk) { pause(); return; }
     const t = run.turns[run.index];
     const s = getSetup();
     const count = snap.mode === "multi" ? snap.wordsPerTurn : 1;
@@ -123,6 +136,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     updateSetup({ ...s, usedWords: [...new Set([...s.usedWords, ...r.words.map((x) => x.w)])] });
     turn = newTurn(r.words);
     phase = "count";
+    setDrawUi(false);
     goAt = relay.now() + COUNT_MS;
     $("gCount").style.background = common().team.color;
     $("gCountWord").textContent = count > 1 ? `${iso(count)} מילים מחכות לך` : "המילה שלך: " + currentWord(turn).w;
@@ -140,9 +154,10 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     clearInterval(tick);
     phase = "draw";
     timerOn = snap.settings.timerOn;
-    const secs = snap.settings.timer[player(run.turns[run.index].playerId).age] || 60;
+    const secs = turnSeconds(snap.settings.timer[player(run.turns[run.index].playerId).age], turn.words.length);
     ends = timerOn ? relay.now() + secs * 1000 : 0;
     flash = null;
+    resetHc();
     only(null);
     setDrawUi(true);
     openCanvas(cvId(turn.cur));
@@ -183,6 +198,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   function moveTo(next) {
     if (next === turn) return;                    // nowhere else to go: keep the canvas as it is
     turn = next;
+    resetHc();
     if (turnDone(turn)) return endTurn();
     openCanvas(cvId(turn.cur));
     showTurn();
@@ -239,6 +255,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   function exit() {
     clearInterval(tick);
     phase = "idle"; run = null; turn = null;
+    tvLost = false; noTvOk = false;
     guardOff();
     setDrawUi(false);
     only(null);
@@ -246,29 +263,50 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   }
 
   // ---------- pause ----------
+  // The pause menu covers the drawing, the "pass the tablet" screen or the between-turns screen.
   function pause() {
-    if (phase !== "draw") return;
-    stopGesture();
-    left = timerOn ? Math.max(0, ends - relay.now()) : 0;
+    if (phase === "count") {                      // countdown: back to "pass the tablet", words go back to the deck
+      clearInterval(tick);
+      const s = getSetup(), picked = new Set(turn.words.map((x) => x.w));
+      updateSetup({ ...s, usedWords: s.usedWords.filter((w) => !picked.has(w)) });
+      toPass();
+    }
+    if (phase !== "draw" && phase !== "pass" && phase !== "between") return;
+    pausedFrom = phase;
+    if (phase === "draw") {
+      stopGesture();
+      left = timerOn ? Math.max(0, ends - relay.now()) : 0;
+    }
     phase = "pause";
     const s = settings();
     $("gOptCat").checked = !!s.showCategory; $("gOptHot").checked = !!s.hotCold; $("gOptDark").checked = !!s.tvDark;
+    $("gPause").hidden = true;
+    showTvWarning();
     only("gPauseScr");
-    publishDraw();
+    if (pausedFrom === "draw") publishDraw();
   }
   function resume() {
-    if (phase !== "pause") return;
-    if (timerOn) ends = relay.now() + left;
-    left = 0;
-    phase = "draw";
-    only(null);
-    showTurn();
+    if (phase !== "pause" || (tvLost && !noTvOk)) return;
+    phase = pausedFrom;
+    $("gPause").hidden = false;
+    if (phase === "draw") {
+      if (timerOn) ends = relay.now() + left;
+      left = 0;
+      only(null);
+      showTurn();
+    } else only(phase === "pass" ? "gPass" : "gBetween");
+  }
+  function showTvWarning() {
+    $("gTvLost").hidden = !tvLost;
+    $("gNoTv").hidden = !tvLost || noTvOk;
+    $("gResume").disabled = tvLost && !noTvOk;
   }
   for (const [id, key] of [["gOptCat", "showCategory"], ["gOptHot", "hotCold"], ["gOptDark", "tvDark"]]) {
     $(id).onchange = () => {
       const s = getSetup();
       updateSetup({ ...s, settings: { ...s.settings, [key]: $(id).checked } });
-      publishDraw();
+      if (pausedFrom === "draw") publishDraw();
+      else if (lastState) publish({ ...lastState });   // pass / between screens: only the TV look (dark) changes
     };
   }
 
@@ -282,20 +320,61 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   $("gCold").onclick = () => hotCold("cold");
   $("gPause").onclick = pause;
   $("gResume").onclick = resume;
-  $("gQuit").onclick = () => { if (confirm("לסיים את המשחק עכשיו? התור הזה לא ייספר")) toWin(); };
+  $("gQuit").onclick = () => {
+    const q = pausedFrom === "draw" ? "לסיים את המשחק עכשיו? התור הזה לא ייספר" : "לסיים את המשחק עכשיו ולהציג את המנצחים?";
+    if (confirm(q)) toWin();
+  };
+  $("gExit").onclick = () => { if (confirm("לצאת לתפריט הראשי? המשחק הזה ייגמר בלי תוצאות")) exit(); };
+  $("gNoTv").onclick = () => { noTvOk = true; showTvWarning(); };
   $("gContinue").onclick = () => (runOver(run) ? toWin() : toPass());
-  $("gAgain").onclick = start;
+  $("gAgain").onclick = () => {
+    if (!hasTv()) { toast("חברו קודם את הטלוויזיה: לחצו על כפתור השידור 📺"); return; }
+    start();
+  };
   $("gToSetup").onclick = exit;
 
   function hotCold(k) {
     if (phase !== "draw") return;
     flash = { k, n: (flash ? flash.n : 0) + 1, at: relay.now() };
     publishDraw();
+    // feedback on the tablet: the button glows and counts, and the word flashes over the drawing (as on the TV)
+    hc[k]++;
+    const b = $(k === "hot" ? "gHot" : "gCold"), badge = b.querySelector(".badge");
+    badge.hidden = false; badge.textContent = "⁦×" + hc[k] + "⁩";
+    b.classList.remove("pressed"); void b.offsetWidth; b.classList.add("pressed");
+    const f = $("gFlash");
+    f.className = "hcflash " + k;
+    f.innerHTML = (k === "hot" ? FLAME("#ff5a2a", 64) : SNOW("#2d8cff", 64)) + `<span>${k === "hot" ? "חם!" : "קר!"}</span>`;
+    f.hidden = false; void f.offsetWidth; f.classList.add("go");
+    clearTimeout(f._t); f._t = setTimeout(() => { f.hidden = true; }, 1300);
+  }
+  function resetHc() {
+    hc = { hot: 0, cold: 0 };
+    for (const id of ["gHot", "gCold"]) { $(id).classList.remove("pressed"); $(id).querySelector(".badge").hidden = true; }
+    $("gFlash").hidden = true;
   }
 
   function setDrawUi(on) {
-    $("gTop").hidden = $("gActs").hidden = $("gPause").hidden = !on;
-    $("home").hidden = !!run;                    // during a run, leave only through pause → end game
+    $("gTop").hidden = $("gActs").hidden = !on;
+    // ⏸ stays on every screen of a running game except the countdown, the pause menu and the winner screen
+    $("gPause").hidden = !run || phase === "count" || phase === "win" || phase === "pause";
+    $("home").hidden = !!run;                    // during a run, leave through ⏸ → exit
+    $("setBtn").hidden = !!run || !settings().debug;   // test options: only in debug mode, never in a game
+    document.body.classList.toggle("running", !!run);
+  }
+
+  // ---------- the TV ----------
+  function onTvLost() {
+    if (!run || hasTv()) return;
+    if (tvLost) { if (phase === "pause") showTvWarning(); return; }   // already known (statuses repeat)
+    tvLost = true;
+    if (phase === "pause") showTvWarning();
+    else if (phase !== "win") pause();
+  }
+  function onTvBack() {
+    if (!tvLost) return;
+    tvLost = false; noTvOk = false;
+    if (phase === "pause") { showTvWarning(); toast("📺 הטלוויזיה חזרה – לחצו המשך"); }
   }
 
   // ---------- leaving by accident ----------
@@ -315,6 +394,8 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   return {
     start,
+    tvLost: onTvLost,
+    tvBack: onTvBack,
     get phase() { return phase; },
     get running() { return !!run; },
     get turn() { return turn; },

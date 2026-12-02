@@ -152,11 +152,13 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
     sheet.className = "sheet";
     document.body.append(sheet);
     const draw = () => {
+      const top = sheet.querySelector(".box")?.scrollTop || 0;   // a tap redraws the sheet: keep its scroll place
       const st = s.settings;
       const sw = (key, on) => `<button class="switch" role="switch" data-sw="${key}" aria-checked="${on}"></button>`;
       sheet.innerHTML = `<div class="box">
         <h2>⚙️ הגדרות <span class="sp"></span><button class="hbtn" data-close title="סגור">✕</button></h2>
         <h3>טיימר</h3>
+        <p class="hint2">זמן לכל מילה. בתור של כמה מילים הזמן מוכפל (למשל 45 ש׳ × 3 מילים = 2:15)</p>
         <div class="row">טיימר פעיל ${sw("timerOn", st.timerOn)}</div>
         <div class="agegrid" ${st.timerOn ? "" : 'style="opacity:.45"'}>${AGES.map((a) => `
           <div>${a.label}<div class="stepper"><button data-tm="${a.id}" data-d="-15">−</button><span>${st.timer[a.id]} ש׳</span><button data-tm="${a.id}" data-d="15">+</button></div></div>`).join("")}
@@ -178,6 +180,8 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
           <button class="danger" data-reset="words">איפוס מילים (${s.usedWords.length} בשימוש)</button>
           <button class="danger big" data-reset="all">איפוס מלא</button>
         </div>
+        <h3>מתקדם</h3>
+        <div class="row">מצב בדיקה (מידע טכני על המסכים) ${sw("debug", st.debug)}</div>
         <h3>גרסה</h3>
         <div class="vrow">
           <span class="v" id="sVer">גרסה <b dir="ltr">${esc(VERSION)}</b></span>
@@ -185,6 +189,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
           <button class="btn2" data-upd="hard" title="מוחק את הקבצים השמורים וטוען מחדש מהשרת. השחקנים וההגדרות נשמרים">🔄 רענון מלא</button>
         </div>
       </div>`;
+      sheet.querySelector(".box").scrollTop = top;
     };
     draw();
     sheet.onclick = (e) => {
@@ -227,6 +232,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
 
   // ---------- render ----------
   function render() {
+    const main = root.querySelector("main"), top = main.scrollTop;   // narrow screens scroll the page: stay put
     $("sPCount").textContent = `${s.players.length} / ${MAX_PLAYERS}`;
     $("sPlayers").innerHTML = s.players.length
       ? s.players.map((p) => `<div class="prow" data-pid="${p.id}"><span class="n" dir="auto">${esc(p.name)}</span>
@@ -254,6 +260,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
       <div class="err" id="sStartErr" style="margin-top:8px"></div>
       <button class="start" data-act="start">▶ מתחילים!</button>
       <button class="how" data-act="how">❔ איך משחקים (מוצג בטלוויזיה)</button>`;
+    main.scrollTop = top;
   }
 
   render();

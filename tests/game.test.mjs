@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   turnsPerCycle, buildTurns, newRun, pickWords, newTurn, guessed, skip, back, turnDone, finishTurn,
-  applyResult, runOver, standings, currentWord,
+  applyResult, runOver, standings, currentWord, turnSeconds,
 } from "../app/js/game.js";
 
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -117,4 +117,11 @@ test("results add to the drawer's team; run ends after the last turn; standings 
   assert.deepEqual(standings(r).winners, ["t1"]);
   assert.deepEqual(standings(r).order.map((x) => x.teamId), ["t1", "t2"]);
   assert.equal(r.history.length, 2);
+});
+
+test("turn time: seconds per word × number of words", () => {
+  assert.equal(turnSeconds(30, 1), 30);
+  assert.equal(turnSeconds(30, 3), 90);          // owner: 30 s for an adult, 3 words → 1:30
+  assert.equal(turnSeconds(undefined, 2), 120);  // missing age time → 60 s per word
+  assert.equal(turnSeconds(45, 0), 45);          // at least one word
 });

@@ -60,6 +60,7 @@ export function defaultSetup() {
       sounds: true,
       tvDark: false,           // TV light by default (owner answer round 2)
       zoom: true,
+      debug: false,            // test info: ⚙️ pop-up on the drawing screen + TV test pills (owner answer 10A)
       hotCold: true,
     },
     usedWords: [],
@@ -230,7 +231,7 @@ export function loadSetup(json) {
   if (typeof raw.crazy === "boolean") s.crazy = raw.crazy;
 
   const rs = raw.settings && typeof raw.settings === "object" ? raw.settings : {};
-  for (const k of ["timerOn", "showCategory", "sounds", "tvDark", "zoom", "hotCold"]) {
+  for (const k of ["timerOn", "showCategory", "sounds", "tvDark", "zoom", "hotCold", "debug"]) {
     if (typeof rs[k] === "boolean") s.settings[k] = rs[k];
   }
   if (rs.timer && typeof rs.timer === "object") {

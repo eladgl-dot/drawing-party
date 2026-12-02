@@ -24,8 +24,9 @@
   .fab{position:fixed;width:58px;height:58px;border-radius:18px;background:var(--card);border:2px solid var(--line);
     display:grid;place-items:center;font-size:26px;box-shadow:0 4px 14px #0005;z-index:5;padding:0}
   .fab:active,.act:active{transform:translateY(1px)}
-  #toolsBtn{top:12px;right:12px}
-  #toolsBtn .sw{position:absolute;bottom:5px;left:5px;width:16px;height:16px;border-radius:50%;border:2px solid #fff}
+  #toolsBtn{bottom:12px;left:50%;transform:translateX(-50%);width:76px;height:76px;border-radius:24px}
+  #toolsBtn:active{transform:translateX(-50%) translateY(1px)}
+  #toolsBtn .sw{display:none}
   .corner{position:fixed;top:12px;left:12px;display:flex;gap:8px;z-index:5;align-items:center}
   .corner .fab{position:static}
   google-cast-launcher{display:block;width:30px;height:26px;--disconnected-color:#eceaff;--connected-color:#6ee7a8}
@@ -41,10 +42,11 @@
 
   /* pop-ups */
   .pop{position:fixed;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:14px;z-index:6;box-shadow:0 14px 40px #0008}
-  #toolsPop{top:80px;right:12px;width:316px;max-height:calc(100vh - 96px);overflow:auto}
+  #toolsPop{bottom:100px;left:50%;transform:translateX(-50%);width:316px;max-height:calc(100vh - 116px);overflow:auto}
   .pop h4{margin:6px 0 8px;font-size:12px;color:var(--muted);font-weight:500}
   .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
   .t{aspect-ratio:1;border-radius:14px;background:var(--card2);border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;gap:2px}
+  .t i{display:grid;place-items:center;font-style:normal}
   .t small{font-size:10px;color:var(--muted)}
   .t.on{background:var(--accent)} .t.on small{color:#fff}
   .colors{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
@@ -81,7 +83,6 @@
 <div class="corner">
   <div class="fab" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
   <button class="fab" id="setBtn" title="הגדרות בדיקה">⚙️</button>
-  <span class="tvpill" id="tvPill">📺 לא משודר</span>
   <span class="tvpill bad" id="syncErr" hidden title="ציור לא הגיע לטלוויזיה. בדקו את החיבור לאינטרנט">⚠️ לא מסונכרן</span>
 </div>
 <div class="pop" id="setPop" hidden>
@@ -108,15 +109,15 @@
 </div>
 
 <!-- top-right: tools -->
-<button class="fab" id="toolsBtn" title="כלים"><span id="toolIcon">🖌️</span><span class="sw" id="toolColor"></span></button>
+<button class="fab" id="toolsBtn" title="כלים"><span id="toolIcon"></span><span class="sw" id="toolColor"></span></button>
 <div class="pop" id="toolsPop" hidden>
   <h4>כלי</h4>
   <div class="grid" id="toolGrid">
-    <button class="t" data-tool="brush">🖌️<small>מכחול</small></button>
-    <button class="t" data-tool="erase">🧽<small>מחק</small></button>
-    <button class="t" data-tool="strokeErase">✂️<small>מחק קו</small></button>
-    <button class="t" data-tool="fill">🪣<small>דלי</small></button>
-    <button class="t" data-tool="shape">🔷<small>צורות</small></button>
+    <button class="t" data-tool="brush"><i></i><small>מכחול</small></button>
+    <button class="t" data-tool="erase"><i></i><small>מחק</small></button>
+    <button class="t" data-tool="strokeErase"><i></i><small>מחק קו</small></button>
+    <button class="t" data-tool="fill"><i></i><small>דלי</small></button>
+    <button class="t" data-tool="shape"><i></i><small>צורות</small></button>
   </div>
   <div id="shapeRow" hidden>
     <h4>צורה</h4>
@@ -136,7 +137,7 @@
 
 <!-- bottom -->
 <div class="side r">
-  <button class="act" id="undo" disabled>↶ בטל</button>
+  <button class="act" id="undo" disabled title="מבטל את הפעולה האחרונה">↶ צעד אחורה</button>
   <button class="act" id="clear">🗑️ נקה</button>
 </div>
 <div class="side l">
@@ -155,6 +156,7 @@ import { hitItem, MODEL_W, MODEL_H } from "./js/geom.js";
 import { initSetupScreen } from "./js/setup-screen.js";
 import { initPlay } from "./js/play.js";
 import { VERSION, serverVersion, hardRefresh, registerServiceWorker } from "./js/version.js";
+import { toolIcon } from "./js/icons.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -189,6 +191,10 @@ addEventListener("resize", layout);
 
 // ================= screens: setup ↔ game (play.js runs the turns) =================
 const setupScreen = initSetupScreen($("setup"), {
+  onChange(s) {                                  // debug mode: ⚙️ test pop-up on the drawing screen + TV test info
+    $("setBtn").hidden = !s.settings.debug || !!(play && play.running);
+    if (play && !play.running) play.idle($("setup").hidden ? "draw" : "setup");
+  },
   onStart() {
     if (!play) return "רגע, טוען…";
     // The game needs the TV: the guessers watch the drawing there. Test mode (?local) has no Cast.
@@ -251,7 +257,6 @@ relay.onError((e) => {
 // ================= tools state + pop-up =================
 const PALETTE = ["#1f2140", "#ffffff", "#9aa0a6", "#8b5a2b", "#ff5a5f", "#ff9f1c", "#ffd23f",
                  "#22b573", "#00c2c7", "#2d9cff", "#7b5cff", "#ff77c8", "#000000"];
-const ICON = { brush: "🖌️", erase: "🧽", strokeErase: "✂️", fill: "🪣", shape: "🔷" };
 const st = { tool: "brush", color: PALETTE[0], brushN: 4, eraseN: 16, shape: "ellipse" };
 const widthOf = (n) => n * 0.0015;                 // slider 1..30 → 0.15%..4.5% of the picture width
 const isEraser = () => st.tool === "erase";
@@ -289,7 +294,8 @@ function refresh() {
   const px = Math.max(3, Math.min(44, widthOf(n) * pad.getBoundingClientRect().width));
   Object.assign($("widthDot").style, { width: px + "px", height: px + "px", background: isEraser() ? "#ccc" : st.color,
     outline: st.color.toLowerCase() === "#ffffff" && !isEraser() ? "1px solid #999" : "none" });
-  $("toolIcon").textContent = ICON[st.tool];
+  $("toolIcon").innerHTML = toolIcon(st.tool, st.color, 40);
+  for (const b of $("toolGrid").children) b.querySelector("i").innerHTML = toolIcon(b.dataset.tool, st.color, 28);
   $("toolColor").style.background = st.color;
 }
 refresh();
@@ -493,9 +499,13 @@ castCtl = initCast({
   onStatus(state, detail) {
     $("castStatus").textContent = castText[state] + (detail || "");
     $("castStatus").className = "pill " + (state === "casting" ? "ok" : state === "error" || state === "unavailable" ? "bad" : "");
-    $("tvPill").textContent = state === "casting" ? "📺 " + detail : state === "connecting" ? "📺 מתחבר…" : "📺 לא משודר";
-    $("tvPill").className = "tvpill " + (state === "casting" ? "ok" : "");
-    for (const el of document.querySelectorAll(".tv-sync")) { el.textContent = $("tvPill").textContent; el.className = $("tvPill").className + " tv-sync"; }
+    // Setup header: connected or not (the TV's name is not needed)
+    for (const el of document.querySelectorAll(".tv-sync")) {
+      el.textContent = state === "casting" ? "📺 מחובר" : state === "connecting" ? "📺 מתחבר…" : "📺 לא משודר";
+      el.className = "tvpill tv-sync" + (state === "casting" ? " ok" : "");
+    }
+    // A game needs the TV: losing it pauses the game; getting it back lets it go on.
+    if (play) { if (state === "casting") play.tvBack(); else if (state !== "connecting" && state !== "loading") play.tvLost(); }
     $("resend").hidden = state !== "casting";
     if (state === "ready" || state === "no-devices") { castSince = 0; reconnects = 0; }
     scheduleRecast();
@@ -535,9 +545,11 @@ try {
 } catch (e) { console.warn("word list failed", e); toast("רשימת המילים לא נטענה – רעננו את הדף"); }
 play = initPlay({
   relay, bank, toast, showScreen, openCanvas, forgetCanvases, stopGesture: () => cancelGesture(),
+  hasTv: () => !window.__dpNoTv && (relay.mode === "local" || !!(castCtl && castCtl.isCasting())),   // __dpNoTv: tests
   getSetup: () => setupScreen.setup, updateSetup: (s) => setupScreen.update(s),
 });
 play.idle("setup");
+$("setBtn").hidden = !setupScreen.setup.settings.debug;
 
 // ================= version + updates =================
 // A newer deploy shows a banner on the setup screen (never in the middle of a game).
