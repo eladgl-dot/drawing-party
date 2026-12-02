@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מסיבת ציורים – טלוויזיה</title>
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box} [hidden]{display:none !important}
+  html,body{margin:0;height:100%;background:#fbf8f2;color:#1f2140;font-family:Rubik,system-ui,sans-serif;overflow:hidden;cursor:none}
+  #board{position:absolute;background:#fff;box-shadow:0 2px 20px #0001}
+  .hud{position:absolute;top:2vh;right:2vw;left:2vw;display:flex;gap:1vw;align-items:center;pointer-events:none}
+  .pill{background:#fff;border:2px solid #e6e0d6;border-radius:999px;padding:.6vh 1.2vw;font-size:2.2vh;font-weight:500}
+  .pill.ok{border-color:#9edcb9;color:#127a46}
+  .pill.bad{border-color:#f3b0b3;color:#c22c33}
+  .sp{flex:1}
+  .wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center}
+  .wait b{font-size:7vh;font-weight:800} .wait span{font-size:3vh;color:#6b6f8f}
+</style>
+</head>
+<body>
+<canvas id="board"></canvas>
+<div class="wait" id="wait"><b>🎨 מסיבת ציורים</b><span id="waitText">מתחבר…</span></div>
+<div class="hud">
+  <span class="pill" id="conn">מתחבר…</span>
+  <span class="pill" id="lag">השהיה: –</span>
+  <div class="sp"></div>
+  <span class="pill" id="uptime" title="כמה זמן המסך פתוח (בדיקת שומר מסך)">פתוח 0:00</span>
+</div>
+
+<script type="module">
+import { firebaseConfig } from "./config.js";
+import { isValidSessionId, fitCanvas } from "./js/core.js";
+import { createRelay } from "./js/relay.js";
+import { createRenderer } from "./js/render.js";
+
+const $ = (id) => document.getElementById(id);
+const sid = new URLSearchParams(location.search).get("s");
+if (!isValidSessionId(sid)) {
+  $("waitText").textContent = "חסר מזהה משחק בכתובת (‎?s=…‎)";
+  throw new Error("no session id");
+}
+
+const board = $("board");
+let renderer = null;
+function layout() {
+  const r = fitCanvas(innerWidth, innerHeight);
+  Object.assign(board.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+  renderer && renderer.size();
+}
+layout();
+renderer = createRenderer(board);
+addEventListener("resize", layout);
+
+// Uptime: shows the page is still alive (screensaver / idle test, target 15 min+).
+const t0 = Date.now();
+setInterval(() => {
+  const s = Math.floor((Date.now() - t0) / 1000);
+  $("uptime").textContent = `פתוח ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}, 1000);
+
+let relay;
+try {
+  relay = await createRelay({ sessionId: sid, role: "viewer", firebaseConfig });
+} catch (e) {
+  $("conn").textContent = "שגיאת חיבור: " + (e.code || e.message);
+  $("conn").className = "pill bad";
+  $("waitText").textContent = "לא הצלחתי להתחבר";
+  throw e;
+}
+$("conn").textContent = (relay.mode === "firebase" ? "☁️ מחובר" : "💻 מקומי") + " · משחק " + sid;
+$("conn").className = "pill ok";
+$("waitText").textContent = "מחכים לציור מהטאבלט…";
+
+// Lag: time from the tablet sending a chunk to it being drawn here (server-synced clocks).
+const lags = [];
+relay.onMessage((msg) => {
+  $("wait").hidden = true;
+  renderer.apply(msg);
+  if (msg.type === "pts" && msg.t) {
+    const lag = relay.now() - msg.t;
+    if (lag >= 0 && lag < 10000) {     // skip old chunks replayed on connect
+      lags.push(lag); if (lags.length > 50) lags.shift();
+      const avg = Math.round(lags.reduce((a, b) => a + b, 0) / lags.length);
+      $("lag").textContent = `השהיה: ⁦${Math.round(lag)} ms⁩ (ממוצע ⁦${avg} ms⁩)`;
+      $("lag").className = "pill " + (avg < 300 ? "ok" : "bad");
+    }
+  }
+});
+window.__dp = { relay, lags };
+</script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#141526">
+<title>מסיבת ציורים – בדיקת שידור</title>
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#141526;--card:#1e2036;--line:#2f3252;--ink:#eceaff;--muted:#9a9dc0;--accent:#9b84ff;--ok:#22b573;--bad:#ff5a5f}
+  *{box-sizing:border-box} [hidden]{display:none !important}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Rubik,system-ui,sans-serif;overflow:hidden;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  body{display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:2px solid var(--line);flex-wrap:wrap}
+  .logo{font-weight:800;font-size:20px} .logo span{color:var(--accent)}
+  .sp{flex:1}
+  .pill{padding:7px 12px;border-radius:999px;background:var(--card);border:2px solid var(--line);font-size:14px;white-space:nowrap}
+  .pill.ok{background:#123726;border-color:#1f6b45;color:#6ee7a8}
+  .pill.bad{background:#3a1d28;border-color:#7a2c3c;color:#ff9aa0}
+  .castbtn{width:52px;height:44px;border-radius:14px;background:var(--card);border:2px solid var(--line);display:grid;place-items:center;padding:8px 10px}
+  google-cast-launcher{display:block;width:30px;height:26px;--disconnected-color:#eceaff;--connected-color:#6ee7a8;cursor:pointer}
+  button{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px 14px;font-weight:700;cursor:pointer}
+  button:active{transform:translateY(1px)}
+  a{color:var(--accent)}
+  #stage{flex:1;position:relative;min-height:0;background:#0f1020}
+  #pad{position:absolute;background:#fff;touch-action:none;border-radius:4px}
+  .colors{position:absolute;bottom:12px;right:12px;display:flex;gap:8px;z-index:2}
+  .colors i{width:40px;height:40px;border-radius:50%;border:3px solid #ffffff55;display:block}
+  .colors i.on{border-color:#fff;outline:3px solid var(--accent)}
+  .tools{position:absolute;bottom:12px;left:12px;display:flex;gap:8px;z-index:2}
+  .hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#b8b6cc;font-size:22px;pointer-events:none}
+  .note{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🎨 מסיבת <span>ציורים</span></div>
+  <span class="note">בדיקת שידור (שלב 0)</span>
+  <div class="sp"></div>
+  <span class="pill" id="mode">…</span>
+  <span class="pill" id="sid" title="מזהה המשחק של המכשיר הזה">…</span>
+  <span class="pill" id="castStatus">טוען Cast…</span>
+  <div class="castbtn" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
+  <button id="resend" hidden>שלח שוב לטלוויזיה</button>
+  <a id="viewerLink" target="_blank" class="note">פתח מסך טלוויזיה בדפדפן</a>
+</header>
+<div id="stage">
+  <canvas id="pad"></canvas>
+  <div class="hint" id="hint">ציירו כאן – הציור יופיע בטלוויזיה</div>
+  <div class="colors" id="colors"></div>
+  <div class="tools"><button id="clear">🗑️ נקה</button></div>
+</div>
+
+<script type="module">
+import { firebaseConfig, CAST_APP_ID, CAST_NAMESPACE } from "./config.js";
+import { getOrCreateSessionId, makeSessionId, fitCanvas, normPoint, flatten, viewerUrl } from "./js/core.js";
+import { createRelay } from "./js/relay.js";
+import { createRenderer } from "./js/render.js";
+import { initCast } from "./js/cast.js";
+
+const $ = (id) => document.getElementById(id);
+let sessionId = getOrCreateSessionId(localStorage);
+const base = new URL("./", location.href).href;
+const tvUrl = () => viewerUrl(base, sessionId) + (relay && relay.mode === "local" ? "&local" : "");
+
+let relay;
+try {
+  relay = await createRelay({ sessionId, role: "tablet", firebaseConfig });
+} catch (e) {
+  if (e.code === "owned") {            // stored id belongs to another sign-in: start a fresh session
+    sessionId = makeSessionId();
+    localStorage.setItem("dp.sessionId", sessionId);
+    relay = await createRelay({ sessionId, role: "tablet", firebaseConfig });
+  } else {
+    $("mode").textContent = "שגיאת חיבור: " + (e.code || e.message);
+    $("mode").className = "pill bad";
+    throw e;
+  }
+}
+$("mode").textContent = relay.mode === "firebase" ? "☁️ Firebase" : "💻 מצב מקומי";
+$("mode").className = "pill " + (relay.mode === "firebase" ? "ok" : "");
+$("sid").textContent = "משחק " + sessionId;
+$("viewerLink").href = tvUrl();
+
+// ---- Cast ----
+const castText = {
+  loading: "טוען Cast…", unavailable: "Cast לא זמין בדפדפן הזה (צריך Chrome)", "no-devices": "אין מכשירי Cast ברשת",
+  ready: "מוכן לשידור", connecting: "מתחבר…", casting: "📺 משדר ל־", error: "שגיאה: ",
+};
+const castCtl = initCast({
+  appId: CAST_APP_ID, namespace: CAST_NAMESPACE, getUrl: tvUrl,
+  onStatus(state, detail) {
+    $("castStatus").textContent = castText[state] + (detail || "");
+    $("castStatus").className = "pill " + (state === "casting" ? "ok" : state === "error" || state === "unavailable" ? "bad" : "");
+    $("resend").hidden = state !== "casting";
+    if (state === "casting" && relay.mode === "local") {
+      $("castStatus").textContent += " (מצב מקומי: הטלוויזיה לא תראה ציור עד שיוגדר Firebase)";
+    }
+  },
+});
+$("resend").onclick = () => castCtl.resend();
+
+// ---- Drawing (Phase 0: one brush, a few colours) ----
+const pad = $("pad"), stage = $("stage");
+const COLORS = ["#1f2140", "#ff5a5f", "#2d9cff", "#22b573", "#ffb020", "#7b5cff"];
+let color = COLORS[0];
+const WIDTH = 0.006;                         // fraction of canvas width
+COLORS.forEach((c) => {
+  const i = document.createElement("i");
+  i.style.background = c;
+  if (c === color) i.className = "on";
+  i.onclick = () => { color = c; [...$("colors").children].forEach((x) => x.classList.toggle("on", x === i)); };
+  $("colors").append(i);
+});
+
+let rect;
+function layout() {
+  const box = stage.getBoundingClientRect();
+  rect = fitCanvas(box.width, box.height);
+  Object.assign(pad.style, { left: rect.x + "px", top: rect.y + "px", width: rect.w + "px", height: rect.h + "px" });
+  renderer && renderer.size();
+}
+let renderer = null;
+layout();
+renderer = createRenderer(pad);
+window.addEventListener("resize", layout);
+
+let current = null, pending = [], flushTimer = null;
+function emit(msg) { renderer.apply(msg); relay.send(msg); }
+function flush() {
+  if (!current || !pending.length) return;
+  emit({ type: "pts", id: current, p: flatten(pending), t: relay.now() });
+  pending = [];
+}
+pad.addEventListener("pointerdown", (e) => {
+  if (current) return;                        // one finger draws
+  pad.setPointerCapture(e.pointerId);
+  $("hint").hidden = true;
+  current = relay.sessionId + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  emit({ type: "start", id: current, c: color, w: WIDTH });
+  const r = pad.getBoundingClientRect();
+  pending = [normPoint(e.clientX, e.clientY, { x: r.left, y: r.top, w: r.width, h: r.height })];
+  flush();
+  flushTimer = setInterval(flush, 40);        // ~25 small messages per second while drawing
+});
+pad.addEventListener("pointermove", (e) => {
+  if (!current) return;
+  const r = pad.getBoundingClientRect();
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of evs) pending.push(normPoint(ev.clientX, ev.clientY, { x: r.left, y: r.top, w: r.width, h: r.height }));
+});
+const end = () => { if (!current) return; flush(); clearInterval(flushTimer); current = null; };
+pad.addEventListener("pointerup", end);
+pad.addEventListener("pointercancel", end);
+
+$("clear").onclick = () => { if (confirm("לנקות את כל הציור?")) { emit({ type: "clear" }); $("hint").hidden = false; } };
+
+// Keep the screen awake while this page is open (where supported).
+async function wake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
+wake();
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && wake());
+
+window.__dp = { relay, sessionId };           // for tests
+</script>
+</body>
+</html>
