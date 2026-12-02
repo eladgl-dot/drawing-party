@@ -68,6 +68,7 @@ test("viewerUrl extras: local, since, reconnect count", () => {
   const url = viewerUrl("https://x/", "k7m2qx9a", { local: true, since: 1700000000123.7, r: 3 });
   assert.equal(url, "https://x/viewer.html?s=k7m2qx9a&local&since=1700000000123&r=3");
   assert.equal(viewerUrl("https://x/", "k7m2qx9a", { r: 0 }), "https://x/viewer.html?s=k7m2qx9a");
+  assert.equal(viewerUrl("https://x/", "k7m2qx9a", { awake: true }), "https://x/viewer.html?s=k7m2qx9a&awake");
 });
 
 test("mmss countdown", () => {

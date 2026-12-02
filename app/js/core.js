@@ -58,6 +58,7 @@ export function viewerUrl(base, sessionId, extra = {}) {
   if (extra.local) url += "&local";
   if (extra.since) url += `&since=${Math.floor(extra.since)}`;
   if (extra.r) url += `&r=${extra.r}`;
+  if (extra.awake) url += "&awake";
   return url;
 }
 

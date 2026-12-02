@@ -75,12 +75,13 @@ ok("tablet test settings default to direct + 2 min",
   (await tab.inputValue("#tvMode")) === "direct" && (await tab.inputValue("#recast")) === "2");
 const tv2 = await ctx.newPage(); watch(tv2, "tv2");
 await tv2.setViewportSize({ width: 1280, height: 720 });
-await tv2.goto(link + `&since=${Date.now() - 125000}&r=2`);
+await tv2.goto(link + `&since=${Date.now() - 125000}&r=2&awake`);
 await tv2.waitForFunction(() => window.__dp && window.__dp.relay);
 await tv2.waitForTimeout(600);
 ok("reconnect banner shown", (await tv2.isVisible("#toast")) && (await tv2.textContent("#toast")).includes("#2"));
 const up = await tv2.textContent("#uptime");
 ok("uptime counts from first cast", /פתוח 2:0[5-9]/.test(up) && up.includes("חיבורים מחדש: 2"), up);
+ok("keep-awake video plays", (await tv2.textContent("#awake")).includes("וידאו ✔"), await tv2.textContent("#awake"));
 ok("receiver pill says browser", (await tv2.textContent("#recv")).includes("דפדפן"));
 await tv2.screenshot({ path: `${OUT}/phase0-tv-reconnect.png` });
 

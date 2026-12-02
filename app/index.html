@@ -48,6 +48,7 @@
   <label class="note">טלוויזיה
     <select id="tvMode">
       <option value="direct">ישיר + ללא כיבוי (ניסוי)</option>
+      <option value="awake">ישיר + וידאו שקט (ניסוי 2)</option>
       <option value="frame">בתוך DashCast</option>
     </select>
   </label>
@@ -81,7 +82,9 @@ const base = new URL("./", location.href).href;
 // castSince: when this casting run started (TV shows uptime from it); reconnects: timed re-sends so far.
 let castSince = 0, reconnects = 0;
 let recastAt = 0, recastTick = null;          // timed reconnect state (see scheduleRecast)
-const tvUrl = () => viewerUrl(base, sessionId, { local: relay && relay.mode === "local", since: castSince, r: reconnects });
+const tvUrl = () => viewerUrl(base, sessionId, {
+  local: relay && relay.mode === "local", since: castSince, r: reconnects, awake: $("tvMode").value === "awake",
+});
 
 // Test settings, remembered on this tablet.
 for (const [id, def] of [["tvMode", "direct"], ["recast", "2"]]) {
@@ -121,7 +124,7 @@ let castCtl = null;                           // initCast reports status before 
 castCtl = initCast({
   appId: CAST_APP_ID, namespace: CAST_NAMESPACE,
   getUrl() { if (!castSince) castSince = Date.now(); return tvUrl(); },
-  getForce: () => $("tvMode").value === "direct",
+  getForce: () => $("tvMode").value !== "frame",
   onStatus(state, detail) {
     $("castStatus").textContent = castText[state] + (detail || "");
     $("castStatus").className = "pill " + (state === "casting" ? "ok" : state === "error" || state === "unavailable" ? "bad" : "");

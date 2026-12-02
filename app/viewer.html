@@ -30,6 +30,7 @@
   <span class="pill" id="lag">השהיה: –</span>
   <div class="sp"></div>
   <span class="pill" id="recv">מקלט: …</span>
+  <span class="pill" id="awake" hidden></span>
   <span class="pill" id="uptime" title="כמה זמן המסך פתוח (בדיקת שומר מסך)">פתוח 0:00</span>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -71,6 +72,23 @@ tick(); setInterval(tick, 1000);
 if (reconnects) {
   $("toast").textContent = `🔄 התחבר מחדש (#${reconnects})`;
   $("toast").hidden = false;
+}
+
+// Keep-awake experiment (&awake): a tiny silent looping video in the corner plus the
+// browser's "keep screen on" request, so the TV thinks something is playing.
+if (q.has("awake")) keepAwake();
+async function keepAwake() {
+  const v = document.createElement("video");
+  Object.assign(v, { src: "media/keepalive.mp4", muted: true, loop: true, playsInline: true, autoplay: true });
+  v.setAttribute("muted", "");
+  v.style.cssText = "position:absolute;left:0;bottom:0;width:16px;height:9px;opacity:.02;pointer-events:none";
+  document.body.append(v);
+  let video = "✖", lock = "✖";
+  try { await v.play(); video = "✔"; } catch {}
+  try { if (navigator.wakeLock) { await navigator.wakeLock.request("screen"); lock = "✔"; } else lock = "—"; } catch {}
+  $("awake").textContent = `וידאו ${video} · מסך דלוק ${lock}`;
+  $("awake").className = "pill " + (video === "✔" ? "ok" : "bad");
+  $("awake").hidden = false;
 }
 
 // Receiver: when DashCast hands us the whole TV page ("direct" mode), start Google's receiver
