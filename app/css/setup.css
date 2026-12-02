@@ -5,7 +5,7 @@
 #setup .sp{flex:1}
 .hbtn{height:44px;min-width:44px;border-radius:14px;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;font-size:23px;padding:0 12px}
 .hbtn:disabled{opacity:.45}
-#setup main{flex:1;display:grid;grid-template-columns:1.05fr 1.35fr 1fr;gap:14px;padding:14px 18px;min-height:0}
+#setup main{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) minmax(0,1.1fr);gap:14px;padding:14px 18px;min-height:0}
 .card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;display:flex;flex-direction:column;min-height:0}
 .card h2{font-size:21px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 .count{color:var(--muted);font-weight:400;font-size:17px}
@@ -42,7 +42,7 @@
 .row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:20px;gap:8px}
 .row.off{opacity:.45}
 .seg{display:flex;background:#262944;border-radius:12px;padding:3px}
-.seg button{padding:6px 10px;border-radius:9px;font-size:18px;background:none;border:0}
+.seg button{white-space:nowrap;padding:6px 10px;border-radius:9px;font-size:18px;background:none;border:0}
 .seg button.on{background:#3a3d63;font-weight:700}
 .switch{width:50px;height:28px;border-radius:999px;background:#3a3d63;position:relative;border:0;flex:none;transition:background .15s}
 .switch::after{content:"";position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:right .15s}
@@ -96,3 +96,13 @@
 .ipick .g button:disabled{opacity:.22}
 .ipick .g button.on{outline:3px solid var(--accent)}
 .ipick .inone{width:100%;margin-top:10px;background:none;border:0;color:var(--muted);font-size:16px}
+/* how to play: tablet sheet */
+.hsheet{position:fixed;inset:0;z-index:65;background:#000a;display:grid;place-items:center}
+.hsheet .hbox{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:24px 28px;width:min(600px,92vw);text-align:center}
+.hsheet h3{margin:0 0 8px;font-size:28px}
+.hsheet p{color:var(--muted);margin:0 0 18px;font-size:18px}
+.hsheet .hbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.hsheet .go{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:12px 22px;font-weight:800;font-size:19px;display:flex;align-items:center;gap:10px;position:relative}
+.hsheet .castgo google-cast-launcher{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.hsheet .b2{background:var(--card2);color:var(--ink);border:2px solid var(--line);border-radius:16px;padding:12px 18px;font-weight:700;font-size:18px}
+.hsheet .hclose{position:fixed;top:14px;left:14px;z-index:80;width:56px;height:56px;border-radius:16px;border:2px solid #d7d2ea;background:#fff;color:#1f2140;font-size:24px}

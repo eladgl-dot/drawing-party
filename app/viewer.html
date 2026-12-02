@@ -109,6 +109,7 @@ import { isValidSessionId, fitCanvas } from "./js/core.js";
 import { createRelay } from "./js/relay.js";
 import { createBoard } from "./js/board.js";
 import { VERSION, serverVersion } from "./js/version.js";
+import { runHowto } from "./js/howto.js";
 
 const $ = (id) => document.getElementById(id);
 const sid = new URLSearchParams(location.search).get("s");
@@ -255,6 +256,18 @@ const bars = (list) => {
   return list.map((x) => `<div class="bar"><span>${esc(x.name)}</span><div class="fill" style="width:${Math.max(8, x.score / max * 100)}%;background:${x.color}">${iso(x.score)}</div></div>`).join("");
 };
 
+// "How to play" demo turn: the tablet sends {scr:"howto", at}; the TV plays it from that moment.
+let howtoStop = null, howtoAt = 0;
+function showHowto(st) {
+  if (st.scr === "howto" && st.at === howtoAt && howtoStop) return;
+  if (howtoStop) { howtoStop(); howtoStop = null; document.getElementById("howtoBox")?.remove(); }
+  howtoAt = 0;
+  if (st.scr !== "howto") return;
+  howtoAt = st.at;
+  const box = Object.assign(document.createElement("div"), { id: "howtoBox" });
+  document.body.append(box);
+  howtoStop = runHowto(box, { startAt: st.at, now: () => relay.now() });
+}
 relay.onState((st) => {
   S = st;
   document.body.classList.toggle("dark", !!st.dark);
@@ -265,7 +278,9 @@ relay.onState((st) => {
   $("hCat").hidden = true;
   $("dbg").hidden = !(st.debug || st.scr === "setup" || st.scr === "free");   // test info: waiting screens, or always in debug mode
   if (st.scr !== "between") stopReplay();
-  if (st.scr === "setup") { only("wait"); $("waitText").textContent = "מכינים את המשחק בטאבלט…"; }
+  showHowto(st);
+  if (st.scr === "howto") { only(null); $("dbg").hidden = true; }
+  else if (st.scr === "setup") { only("wait"); $("waitText").textContent = "מכינים את המשחק בטאבלט…"; }
   else if (st.scr === "free") only(null);
   else if (st.scr === "pass") {
     $("passWho").textContent = st.player;

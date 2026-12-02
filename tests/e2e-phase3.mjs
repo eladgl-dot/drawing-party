@@ -212,6 +212,29 @@ ok("🏠 exit returns to the main menu", (await tab.isVisible("#setup")) && !(aw
 await tv.waitForSelector("#wait", { state: "visible", timeout: 3000 }).catch(() => {});
 ok("exit: TV waits again", await tv.isVisible("#wait"));
 
+// ---------- how to play: on the TV by default; without a TV, ask and play it on the tablet ----------
+await tab.click("[data-act=how]");
+await tv.waitForSelector("#howtoBox.howto", { timeout: 3000 }).catch(() => {});
+ok("how to play: demo plays on the TV", await tv.isVisible("#howtoBox .cap"));
+ok("how to play: tablet shows a stop button", await tab.isVisible("#hStop"));
+await tv.waitForTimeout(15500);                      // into the drawing step
+ok("how to play: TV draws the house", (await tv.textContent("#howtoBox .cap")).includes("מציירים"));
+await shot(tv, "p3-tv-howto");
+await tab.click("#hStop");
+await tv.waitForSelector("#wait", { state: "visible", timeout: 3000 }).catch(() => {});
+ok("how to play: stop returns the TV to waiting", (await tv.isVisible("#wait")) && !(await tv.isVisible("#howtoBox")));
+await T(() => { window.__dpNoTv = true; });
+await tab.click("[data-act=how]");
+ok("no TV: asks first", (await tab.textContent("#howtoUi")).includes("אין טלוויזיה"));
+await shot(tab, "p3-tablet-howto-ask");
+await tab.click("#hHere");
+await tab.waitForTimeout(800);
+ok("no TV: demo plays on the tablet", await tab.isVisible("#howtoHere .cap"));
+await shot(tab, "p3-tablet-howto");
+await tab.click(".hclose");
+ok("no TV: ✕ closes it", !(await tab.isVisible("#howtoUi")));
+await T(() => { window.__dpNoTv = false; });
+
 ok("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();
 console.log(results.join("\n"));

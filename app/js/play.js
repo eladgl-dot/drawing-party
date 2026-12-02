@@ -401,6 +401,8 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     get turn() { return turn; },
     get run() { return run; },
     get state() { return lastState; },
+    /** "How to play" demo on the TV, starting at relay time `at` (only between games). */
+    howto(at) { if (!run) publish({ scr: "howto", at }); },
     /** Tell the TV what the tablet shows when no game turn is running. */
     idle(which) { if (!run) publish({ scr: which === "draw" ? "free" : "setup", cv: which === "draw" ? "free" : null }); },
   };

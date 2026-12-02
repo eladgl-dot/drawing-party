@@ -157,6 +157,7 @@ import { initSetupScreen } from "./js/setup-screen.js";
 import { initPlay } from "./js/play.js";
 import { VERSION, serverVersion, hardRefresh, registerServiceWorker } from "./js/version.js";
 import { toolIcon } from "./js/icons.js";
+import { runHowto, HOWTO_MS } from "./js/howto.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -204,7 +205,44 @@ const setupScreen = initSetupScreen($("setup"), {
     }
     play.start();
   },
+  onHowto: () => startHowto(),
 });
+
+// ================= how to play (owner answer: TV by default; no TV → ask) =================
+let howtoEnd = null;
+function closeHowto() {
+  if (howtoEnd) { howtoEnd(); howtoEnd = null; }
+  document.getElementById("howtoUi")?.remove();
+}
+function startHowto() {
+  closeHowto();
+  if (!play) return;
+  const tv = !window.__dpNoTv && (relay.mode === "local" || !!(castCtl && castCtl.isCasting()));
+  const ui = Object.assign(document.createElement("div"), { id: "howtoUi", className: "hsheet" });
+  document.body.append(ui);
+  if (tv) {                                        // on the TV; the tablet shows a stop button
+    const at = relay.now();
+    play.howto(at);
+    ui.innerHTML = `<div class="hbox"><h3>📺 ההסבר מוצג בטלוויזיה</h3><p>כדקה אחת. אפשר לעצור בכל רגע.</p>
+      <div class="hbtns"><button class="go" id="hStop">⏹ עצירה</button></div></div>`;
+    const t = setTimeout(() => { closeHowto(); play.idle("setup"); }, HOWTO_MS + 500);
+    howtoEnd = () => clearTimeout(t);
+    ui.querySelector("#hStop").onclick = () => { closeHowto(); play.idle("setup"); };
+    return;
+  }
+  ui.innerHTML = `<div class="hbox"><h3>📺 אין טלוויזיה מחוברת</h3><p>ההסבר מוצג בטלוויזיה. לחבר אותה עכשיו, או להציג את ההסבר כאן בטאבלט?</p>
+    <div class="hbtns"><div class="go castgo">📺 חיבור לטלוויזיה<google-cast-launcher></google-cast-launcher></div>
+    <button class="b2" id="hHere">הצג בטאבלט</button><button class="b2" id="hNo">ביטול</button></div></div>`;
+  howtoWaitTv = true;
+  ui.querySelector("#hNo").onclick = () => { howtoWaitTv = false; closeHowto(); };
+  ui.querySelector("#hHere").onclick = () => {
+    howtoWaitTv = false;
+    ui.innerHTML = `<div id="howtoHere"></div><button class="hclose" title="סגירה">✕</button>`;
+    howtoEnd = runHowto(ui.querySelector("#howtoHere"), { startAt: Date.now(), onEnd: () => closeHowto() });
+    ui.querySelector(".hclose").onclick = closeHowto;
+  };
+}
+let howtoWaitTv = false;                           // the "no TV" question is open: a TV connecting starts it there
 let play = null;
 function showScreen(which) {
   $("setup").hidden = which !== "setup";
@@ -506,6 +544,7 @@ castCtl = initCast({
     }
     // A game needs the TV: losing it pauses the game; getting it back lets it go on.
     if (play) { if (state === "casting") play.tvBack(); else if (state !== "connecting" && state !== "loading") play.tvLost(); }
+    if (state === "casting" && howtoWaitTv) { howtoWaitTv = false; setTimeout(startHowto, 1500); }   // TV page needs a moment to load
     $("resend").hidden = state !== "casting";
     if (state === "ready" || state === "no-devices") { castSince = 0; reconnects = 0; }
     scheduleRecast();

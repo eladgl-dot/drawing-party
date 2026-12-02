@@ -16,7 +16,7 @@ const ERR = {
 };
 const START_ERR = { few: "הוסיפו לפחות שחקן אחד" };
 
-export function initSetupScreen(root, { onStart, onChange = () => {} }) {
+export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = () => {} }) {
   let s = loadSetup(localStorage.getItem(KEY));
   let lastAge = localStorage.getItem("dp.lastAge") || "adult";
 
@@ -171,7 +171,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
     else if (a === "cMinus") n.cycles = Math.max(1, n.cycles - 1);
     else if (a === "cPlus") n.cycles = Math.min(10, n.cycles + 1);
     else if (a === "crazy") n.crazy = !n.crazy;
-    else if (a === "how") { toast("ההסבר בטלוויזיה יגיע בשלב 7"); return; }
+    else if (a === "how") { onHowto(); return; }
     else if (a === "start") {
       const r = canStart(s);
       if (!r.ok) { root.querySelector("#sStartErr").textContent = START_ERR[r.reason]; return; }
@@ -296,7 +296,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
       <div class="row crazy">🤪 מצב מטורף <button class="switch" role="switch" data-act="crazy" aria-checked="${s.crazy}"></button></div>
       <div class="err" id="sStartErr" style="margin-top:8px"></div>
       <button class="start" data-act="start">▶ מתחילים!</button>
-      <button class="how" data-act="how">❔ איך משחקים (מוצג בטלוויזיה)</button>`;
+      <button class="how" data-act="how">❔ איך משחקים?</button>`;
     main.scrollTop = top;
   }
 
