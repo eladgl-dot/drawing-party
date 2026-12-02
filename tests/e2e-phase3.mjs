@@ -147,8 +147,15 @@ await tv.waitForSelector("#scrBetween", { state: "visible", timeout: 3000 });
 ok("all guessed → between turns on tablet", await tab.isVisible("#gBetween"));
 ok("TV result: 3 of 3", plain(await tv.textContent("#bTitle")).includes("3 מתוך 3"));
 ok("TV shows the scores", (await tv.textContent("#bBars")).includes("האדומים"));
-await tv.waitForTimeout(500);
-ok("TV between screen shows word 1's drawing", (await V(() => window.__dp.replay.model.visible().length)) === 1);
+await tv.waitForFunction(() => window.__dp.replay && window.__dp.replay.model.visible().length === 1, null, { timeout: 4000 }).catch(() => {});
+ok("TV replay: word 1's drawing is replayed", (await V(() => window.__dp.replay.model.visible().length)) === 1);
+ok("TV replay: fast-forward badge", await tv.isVisible("#bFF"));
+await tv.waitForSelector("#bReveal", { state: "visible", timeout: 7000 }).catch(() => {});
+ok("TV replay: the word pops up when its replay ends", (await tv.textContent("#bReveal")).includes(w1[0]));
+await shot(tv, "p3-tv-replay-reveal");
+await tv.waitForFunction(() => [...document.querySelectorAll("#bThumbs span")].indexOf(document.querySelector("#bThumbs .on")) === 1
+  && window.__dp.replay.model.visible().length >= 1, null, { timeout: 5000 }).catch(() => {});
+ok("TV replay: then the next word's drawing", (await V(() => window.__dp.replay.model.visible().length)) >= 1 && (await tv.textContent("#bThumbs .on")).includes(w1[1]));
 ok("TV between screen lists the words now", w1.every((w) => "".concat(w)) && (await tv.textContent("#bThumbs")).includes(w1[0]));
 await shot(tv, "p3-tv-between");
 await shot(tab, "p3-tablet-between");

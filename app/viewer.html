@@ -56,6 +56,16 @@
   .next{margin-top:auto;font-size:3.6vh;color:var(--muted)}
   .replay{background:#fff;position:relative;border-inline-end:3px solid var(--line);display:flex;align-items:center;justify-content:center}
   #replayCv{width:100%;aspect-ratio:16/9;display:block}
+  .replay .ff{position:absolute;top:2vh;left:1.5vw;background:#ff5a5f;color:#fff;border-radius:1.4vh;padding:.6vh 1.2vw;font-size:3.6vh;font-weight:800;
+    animation:ffblink .5s steps(2) infinite}
+  @keyframes ffblink{50%{opacity:.55}}
+  .replay .ff.done{animation:none;opacity:0}
+  .replay .prog{position:absolute;left:0;right:0;bottom:11vh;height:.9vh;background:#0001}
+  .replay .prog i{display:block;height:100%;width:0;background:var(--tc,#7b5cff)}
+  .replay .reveal{position:absolute;bottom:13vh;left:50%;transform:translate(-50%,0);background:#fff;border:.6vh solid #22b573;color:#127a46;border-radius:3vh;
+    padding:1.2vh 3vw;font-size:7vh;font-weight:800;box-shadow:0 2vh 5vh #0003;animation:rvpop .45s ease;white-space:nowrap}
+  .replay .reveal.miss{border-color:#ff5a5f;color:#c22c33}
+  @keyframes rvpop{0%{transform:translate(-50%,0) scale(.3);opacity:0}70%{transform:translate(-50%,0) scale(1.1);opacity:1}100%{transform:translate(-50%,0) scale(1)}}
   .replay .lbl{position:absolute;top:2vh;right:1.5vw;background:#1f2140;color:#fff;border-radius:1.4vh;padding:.8vh 1.2vw;font-size:3.1vh}
   .thumbs{position:absolute;bottom:2vh;right:1.5vw;left:1.5vw;display:flex;gap:.8vw}
   .thumbs span{flex:1;background:#f3f0ea;color:#1f2140;border-radius:1.2vh;padding:.8vh;font-size:3.1vh;border:3px solid #e5e0d8;text-align:center}
@@ -89,7 +99,9 @@
     <div id="bBars"></div>
     <div class="next" id="bNext"></div>
   </div>
-  <div class="replay"><canvas id="replayCv"></canvas><div class="lbl" id="bLbl"></div><div class="thumbs" id="bThumbs"></div></div>
+  <div class="replay"><canvas id="replayCv"></canvas><div class="lbl" id="bLbl"></div>
+    <div class="ff" id="bFF">⏩ <span id="bSpeed"></span></div><div class="prog"><i id="bProg"></i></div>
+    <div class="reveal" id="bReveal" hidden></div><div class="thumbs" id="bThumbs"></div></div>
 </div>
 <div class="scr" id="scrWin" hidden><div class="trophy">🏆</div><h2 id="winWho"></h2><div id="winBars"></div></div>
 
@@ -110,6 +122,7 @@ import { createRelay } from "./js/relay.js";
 import { createBoard } from "./js/board.js";
 import { VERSION, serverVersion } from "./js/version.js";
 import { runHowto } from "./js/howto.js";
+import { replaySteps, stepsDue } from "./js/replay.js";
 
 const $ = (id) => document.getElementById(id);
 const sid = new URLSearchParams(location.search).get("s");
@@ -337,11 +350,14 @@ function clockTick() {
 }
 setInterval(clockTick, 200);
 
-// ---------- between turns: scores + this turn's drawings, one after another (Phase 4: stroke replay) ----------
-let replayBoard = null, replaySubs = [], replayTimer = null, replayKey = "";
+// ---------- between turns: scores + a fast replay of each drawing, one after another, looping ----------
+// Owner answers 4A/5A/6/7A: each drawing replays in about 5 s (fast-forward look), its word pops up
+// when it ends, then the next drawing; all the turn's drawings loop until the next screen.
+const REPLAY_MS = 5000, REVEAL_MS = 1800, EMPTY_MS = 1200;
+let replayBoard = null, replaySubs = [], replayRaf = 0, replayKey = "";
 function stopReplay() {
   replaySubs.forEach((f) => f()); replaySubs = [];
-  clearInterval(replayTimer); replayTimer = null; replayKey = "";
+  cancelAnimationFrame(replayRaf); replayRaf = 0; replayKey = "";
 }
 function showBetween(st) {
   const r = st.result, n = r.words.length;
@@ -358,19 +374,41 @@ function showBetween(st) {
   if (!replayBoard) replayBoard = createBoard($("replayCv"));
   replayBoard.resize();
   const ops = r.words.map(() => []);
-  let shown = 0;
-  const show = (i) => {
-    shown = i;
-    replayBoard.load(ops[i]);
-    $("bThumbs").innerHTML = r.words.map((w, j) =>
+  r.words.forEach((w, i) => replaySubs.push(relay.watchCanvas(w.cv, (m) => ops[i].push(m))));
+  let cur = -1, steps = [], applied = 0, t0 = 0, revealed = false;
+  const thumbs = (i) => {
+    $("bThumbs").innerHTML = n < 2 ? "" : r.words.map((w, j) =>
       `<span class="${j === i ? "on" : ""} ${w.ok ? "" : "miss"}">${esc(w.w)}${w.ok ? " ✔" : ""}</span>`).join("");
   };
-  show(0);
-  r.words.forEach((w, i) => replaySubs.push(relay.watchCanvas(w.cv, (m) => {
-    ops[i].push(m);
-    if (i === shown) { try { replayBoard.apply(m); } catch {} }
-  })));
-  if (n > 1) replayTimer = setInterval(() => show((shown + 1) % n), 3500);
+  const begin = (i) => {
+    cur = i; t0 = performance.now(); applied = 0; revealed = false;
+    steps = replaySteps(ops[i]);
+    replayBoard.load([]);
+    $("bReveal").hidden = true;
+    $("bFF").classList.remove("done");
+    $("bSpeed").textContent = "הילוך מהיר";
+    thumbs(i);
+  };
+  const frame = () => {
+    const t = performance.now() - t0, len = steps.length ? REPLAY_MS : EMPTY_MS;
+    if (t < len) {
+      const due = stepsDue(steps.length, t, REPLAY_MS);
+      for (; applied < due; applied++) { try { replayBoard.apply(steps[applied]); } catch {} }
+      $("bProg").style.width = Math.min(100, (t / len) * 100) + "%";
+    } else if (!revealed) {
+      for (; applied < steps.length; applied++) { try { replayBoard.apply(steps[applied]); } catch {} }
+      revealed = true;
+      $("bProg").style.width = "100%";
+      $("bFF").classList.add("done");
+      const w = r.words[cur];
+      $("bReveal").className = "reveal" + (w.ok ? "" : " miss");
+      $("bReveal").textContent = steps.length ? `${w.w} ${w.ok ? "✔" : "✖"}` : `${w.w} – לא צויר`;
+      $("bReveal").hidden = false;
+    } else if (t >= len + REVEAL_MS) begin((cur + 1) % n);
+    replayRaf = requestAnimationFrame(frame);
+  };
+  thumbs(0);
+  setTimeout(() => { if (replayKey === key) { begin(0); frame(); } }, 400);   // give the drawing a moment to arrive
 }
 addEventListener("resize", () => replayBoard && replayBoard.resize());
 
