@@ -18,11 +18,11 @@
   button{font:inherit;color:inherit;cursor:pointer}
   #stage{position:fixed;inset:0}
   #pad{position:absolute;touch-action:none;background:#fff}
-  .hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#b8b6cc;font-size:22px;pointer-events:none;text-align:center}
+  .hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#b8b6cc;font-size:29px;pointer-events:none;text-align:center}
 
   /* floating buttons */
   .fab{position:fixed;width:58px;height:58px;border-radius:18px;background:var(--card);border:2px solid var(--line);
-    display:grid;place-items:center;font-size:26px;box-shadow:0 4px 14px #0005;z-index:5;padding:0}
+    display:grid;place-items:center;font-size:34px;box-shadow:0 4px 14px #0005;z-index:5;padding:0}
   .fab:active,.act:active{transform:translateY(1px)}
   #toolsBtn{bottom:12px;left:50%;transform:translateX(-50%);width:76px;height:76px;border-radius:24px}
   #toolsBtn:active{transform:translateX(-50%) translateY(1px)}
@@ -30,24 +30,24 @@
   .corner{position:fixed;top:12px;left:12px;display:flex;gap:8px;z-index:5;align-items:center}
   .corner .fab{position:static}
   google-cast-launcher{display:block;width:30px;height:26px;--disconnected-color:#eceaff;--connected-color:#6ee7a8}
-  .tvpill{padding:6px 12px;border-radius:999px;background:#1e2036e6;border:2px solid var(--line);font-size:14px;white-space:nowrap}
+  .tvpill{padding:6px 12px;border-radius:999px;background:#1e2036e6;border:2px solid var(--line);font-size:18px;white-space:nowrap}
   .tvpill.ok{background:#123726e6;border-color:#1f6b45;color:#6ee7a8}
   .tvpill.bad{background:#3a1d28e6;border-color:#7a2c3c;color:#ff9aa0}
   .side{position:fixed;bottom:12px;display:flex;gap:8px;z-index:5}
   .side.r{right:12px} .side.l{left:12px}
   .act{height:58px;padding:0 18px;border-radius:18px;background:var(--card);border:2px solid var(--line);
-    display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;box-shadow:0 4px 14px #0005}
+    display:flex;align-items:center;gap:8px;font-weight:700;font-size:21px;box-shadow:0 4px 14px #0005}
   .act:disabled{opacity:.45}
-  #zoomBadge{height:40px;font-size:15px;padding:0 14px;border-radius:999px}
+  #zoomBadge{height:40px;font-size:20px;padding:0 14px;border-radius:999px}
 
   /* pop-ups */
   .pop{position:fixed;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:14px;z-index:6;box-shadow:0 14px 40px #0008}
   #toolsPop{bottom:100px;left:50%;transform:translateX(-50%);width:316px;max-height:calc(100vh - 116px);overflow:auto}
-  .pop h4{margin:6px 0 8px;font-size:12px;color:var(--muted);font-weight:500}
+  .pop h4{margin:6px 0 8px;font-size:16px;color:var(--muted);font-weight:500}
   .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-  .t{aspect-ratio:1;border-radius:14px;background:var(--card2);border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;gap:2px}
+  .t{aspect-ratio:1;border-radius:14px;background:var(--card2);border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:29px;gap:2px}
   .t i{display:grid;place-items:center;font-style:normal}
-  .t small{font-size:10px;color:var(--muted)}
+  .t small{font-size:13px;color:var(--muted)}
   .t.on{background:var(--accent)} .t.on small{color:#fff}
   .colors{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
   .c{aspect-ratio:1;border-radius:50%;border:2px solid #ffffff55;padding:0}
@@ -59,16 +59,16 @@
   .dotbox{width:48px;height:48px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none}
   #widthDot{border-radius:50%;background:#1f2140}
   .shapes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-  .shapes button{height:42px;border-radius:12px;background:var(--card2);border:0;font-size:20px}
+  .shapes button{height:42px;border-radius:12px;background:var(--card2);border:0;font-size:26px}
   .shapes button.on{background:#3a3270;outline:2px solid var(--accent)}
   .wide{width:100%;margin-top:12px;height:44px;border-radius:14px;background:var(--card2);border:0;font-weight:700}
-  #setPop{top:80px;left:12px;width:340px;font-size:14px;display:flex;flex-direction:column;gap:10px}
+  #setPop{top:80px;left:12px;width:340px;font-size:18px;display:flex;flex-direction:column;gap:10px}
   #setPop label{display:flex;justify-content:space-between;align-items:center;gap:8px}
-  select{font:inherit;font-size:14px;color:var(--ink);background:var(--card2);border:0;border-radius:10px;padding:7px 8px}
-  .pill{padding:5px 10px;border-radius:999px;background:var(--card2);font-size:13px}
+  select{font:inherit;font-size:18px;color:var(--ink);background:var(--card2);border:0;border-radius:10px;padding:7px 8px}
+  .pill{padding:5px 10px;border-radius:999px;background:var(--card2);font-size:17px}
   .pill.ok{background:#123726;color:#6ee7a8} .pill.bad{background:#3a1d28;color:#ff9aa0}
   a{color:var(--accent)}
-  .muted{color:var(--muted);font-size:12px}
+  .muted{color:var(--muted);font-size:16px}
 </style>
 <link rel="stylesheet" href="css/setup.css">
 <link rel="stylesheet" href="css/game.css">

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AGES, MAX_PLAYERS, MAX_TEAMS, CATEGORIES, TWISTS, defaultSetup, addPlayer, removePlayer, setAge, cycleAge,
+  PLAYER_ICONS, playerLabel, freeIcons, setIcon, AGES, MAX_PLAYERS, MAX_TEAMS, CATEGORIES, TWISTS, defaultSetup, addPlayer, removePlayer, setAge, cycleAge,
   setTeamCount, movePlayer, moveToNextTeam, shuffleTeams, canStart, playingTeams, resetPlayers, resetWords, resetAll,
   loadSetup, teamOf,
 } from "../app/js/setup.js";
@@ -155,4 +155,36 @@ test("load: bad or missing data gives defaults; old saves get new settings fille
   assert.equal(s.settings.sounds, false);
   assert.equal(s.settings.timer.k, 90);                   // filled from defaults
   assert.equal(s.wordsPerTurn, 3);
+});
+
+test("player icons: icon alone, name alone, or both; each icon once", () => {
+  assert.equal(PLAYER_ICONS.length, 10);
+  let s = defaultSetup();
+  let r = addPlayer(s, "", "k", "🐶");
+  assert.ok(r.ok, "icon alone is enough");
+  s = r.setup;
+  assert.deepEqual([s.players[0].name, s.players[0].icon], ["", "🐶"]);
+  assert.equal(addPlayer(s, "", "k", "").error, "empty", "no name and no icon");
+  assert.equal(addPlayer(s, "דנה", "k", "🐶").error, "iconTaken");
+  assert.equal(addPlayer(s, "דנה", "k", "🦖").error, "icon", "only the 10 icons");
+  s = addPlayer(s, "דנה", "adult", "🐱").setup;
+  s = addPlayer(s, "רון", "adult").setup;
+  assert.equal(s.players[2].icon, "");
+  assert.equal(playerLabel(s.players[0]), "🐶");
+  assert.equal(playerLabel(s.players[1]), "🐱 דנה");
+  assert.equal(playerLabel(s.players[2]), "רון");
+  assert.deepEqual(freeIcons(s).length, 8);
+  // two icon-only players are not "duplicate names"
+  assert.ok(addPlayer(s, "", "k", "🐼").ok);
+  // set / change / clear an icon later
+  s = setIcon(s, s.players[2].id, "🦊");
+  assert.equal(s.players[2].icon, "🦊");
+  assert.equal(setIcon(s, s.players[2].id, "🐶"), s, "taken by someone else: unchanged");
+  assert.equal(setIcon(s, s.players[0].id, "").players[0].icon, "🐶", "icon-only player keeps an icon");
+  // saved and loaded
+  const back = loadSetup(JSON.stringify(s));
+  assert.deepEqual(back.players.map(playerLabel), ["🐶", "🐱 דנה", "🦊 רון"]);
+  // broken saved data: unknown icon dropped; nameless + iconless player dropped
+  const bad = loadSetup(JSON.stringify({ ...s, players: [{ id: "a", name: "", icon: "🦖", age: "k" }, { id: "b", name: "x", icon: "🦖", age: "k" }] }));
+  assert.deepEqual(bad.players.map((p) => [p.id, p.icon]), [["b", ""]]);
 });

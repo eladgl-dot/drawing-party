@@ -6,7 +6,7 @@ import {
   applyResult, runOver, standings, turnsPerCycle, turnSeconds,
 } from "./game.js";
 import { FLAME, SNOW } from "./icons.js";
-import { CATEGORIES, playingTeams } from "./setup.js";
+import { CATEGORIES, playingTeams, playerLabel } from "./setup.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const catLabel = (id) => (CATEGORIES.find((c) => c.id === id) || { label: "" }).label;
@@ -82,7 +82,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   let hc = { hot: 0, cold: 0 };           // hot/cold presses on this word (badge on the button)
 
   const teamInfo = (id) => { const t = snap.teams.find((x) => x.id === id); return { id, name: t.name, color: t.color }; };
-  const player = (id) => snap.players.find((p) => p.id === id) || { name: "?", age: "adult" };
+  const player = (id) => { const p = snap.players.find((x) => x.id === id); return p ? { ...p, name: playerLabel(p) } : { name: "?", age: "adult" }; };
   const cvId = (i) => `${rid}t${run.index}w${i}`;
   const scores = () => snap.teams.map((t) => ({ ...teamInfo(t.id), score: run.scores[t.id] }));
   const settings = () => getSetup().settings;

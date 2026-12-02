@@ -12,6 +12,13 @@ export const AGES = [
 ];
 const AGE_IDS = AGES.map((a) => a.id);
 
+/** Player icons (owner answers 15A/16A): 10 animals, each used by one player at most. */
+export const PLAYER_ICONS = ["🐶", "🐱", "🦊", "🐸", "🐼", "🦁", "🐵", "🐰", "🐧", "🐢"];
+/** What the game shows for a player: icon, name, or both. */
+export const playerLabel = (p) => [p.icon, p.name].filter(Boolean).join(" ");
+export const freeIcons = (s, exceptId = null) =>
+  PLAYER_ICONS.filter((i) => !s.players.some((p) => p.icon === i && p.id !== exceptId));
+
 export const TEAM_DEFS = [
   { id: "t1", name: "האדומים", color: "#ff5a5f" },
   { id: "t2", name: "הכחולים", color: "#2d9cff" },
@@ -75,16 +82,20 @@ const smallestTeam = (s) => s.teams.reduce((a, b) => (b.players.length < a.playe
 
 export const teamOf = (s, playerId) => s.teams.find((t) => t.players.includes(playerId));
 
-/** Returns {ok:true, setup} or {ok:false, error:"empty"|"long"|"duplicate"|"age"|"full"}. */
-export function addPlayer(s, name, age) {
+/** A name, an icon, or both. Returns {ok:true, setup} or
+ *  {ok:false, error:"empty"|"long"|"duplicate"|"age"|"full"|"icon"|"iconTaken"}. */
+export function addPlayer(s, name, age, icon = "") {
   name = String(name || "").trim().replace(/\s+/g, " ");
-  if (!name) return { ok: false, error: "empty" };
+  icon = icon || "";
+  if (!name && !icon) return { ok: false, error: "empty" };
   if (name.length > MAX_NAME) return { ok: false, error: "long" };
+  if (icon && !PLAYER_ICONS.includes(icon)) return { ok: false, error: "icon" };
   if (!AGE_IDS.includes(age)) return { ok: false, error: "age" };
   if (s.players.length >= MAX_PLAYERS) return { ok: false, error: "full" };
-  if (s.players.some((p) => p.name === name)) return { ok: false, error: "duplicate" };
+  if (name && s.players.some((p) => p.name === name)) return { ok: false, error: "duplicate" };
+  if (icon && s.players.some((p) => p.icon === icon)) return { ok: false, error: "iconTaken" };
   const n = clone(s), id = newPlayerId();
-  n.players.push({ id, name, age });
+  n.players.push({ id, name, icon, age });
   smallestTeam(n).players.push(id);
   return { ok: true, setup: n };
 }
@@ -93,6 +104,17 @@ export function removePlayer(s, id) {
   const n = clone(s);
   n.players = n.players.filter((p) => p.id !== id);
   for (const t of n.teams) t.players = t.players.filter((p) => p !== id);
+  return n;
+}
+
+/** Change a player's icon ("" = none). Unchanged if taken, unknown, or it would leave a player with nothing. */
+export function setIcon(s, id, icon) {
+  const p = s.players.find((x) => x.id === id);
+  if (!p) return s;
+  if (icon && (!PLAYER_ICONS.includes(icon) || !freeIcons(s, id).includes(icon))) return s;
+  if (!icon && !p.name) return s;
+  const n = clone(s);
+  n.players.find((x) => x.id === id).icon = icon;
   return n;
 }
 
@@ -205,12 +227,16 @@ export function loadSetup(json) {
   if (!raw || typeof raw !== "object") return d;
 
   const s = d;
-  const seen = new Set();
+  const seen = new Set(), icons = new Set();
   s.players = (Array.isArray(raw.players) ? raw.players : [])
-    .filter((p) => p && typeof p.id === "string" && typeof p.name === "string" && p.name.trim() && AGE_IDS.includes(p.age))
-    .filter((p) => !seen.has(p.id) && seen.add(p.id))
-    .slice(0, MAX_PLAYERS)
-    .map((p) => ({ id: p.id, name: p.name.trim().slice(0, MAX_NAME), age: p.age }));
+    .filter((p) => p && typeof p.id === "string" && AGE_IDS.includes(p.age))
+    .map((p) => {
+      let icon = PLAYER_ICONS.includes(p.icon) && !icons.has(p.icon) ? p.icon : "";
+      if (icon) icons.add(icon);
+      return { id: p.id, name: typeof p.name === "string" ? p.name.trim().slice(0, MAX_NAME) : "", icon, age: p.age };
+    })
+    .filter((p) => (p.name || p.icon) && !seen.has(p.id) && seen.add(p.id))
+    .slice(0, MAX_PLAYERS);
 
   const ids = new Set(s.players.map((p) => p.id)), placed = new Set();
   const teams = (Array.isArray(raw.teams) ? raw.teams : [])

@@ -42,7 +42,7 @@ ok("name box is cleared after adding", (await page.inputValue("#sName")) === "")
 await add("נועה", "adult");
 ok("duplicate name refused", (await page.textContent("#sErr")).includes("כבר יש"));
 await add("   ", "adult");
-ok("empty name refused", (await page.textContent("#sErr")).includes("צריך"));
+ok("empty name refused", (await page.textContent("#sErr")).includes("כתבו שם"));
 
 const firstAge = () => page.textContent("#sPlayers .prow:first-child .age");
 await page.click("#sPlayers .prow:first-child .age");
@@ -132,6 +132,33 @@ ok("reset players", s.players.length === 0 && s.teams.every((t) => !t.players.le
 await page.click('[data-reset="all"]');
 ok("full reset keeps game options", (await S()).mode === "multi");
 await page.click("[data-close]");
+
+// ---------- player icons (owner round 3): icon alone, name alone, or both; each icon once ----------
+await page.evaluate(() => { localStorage.removeItem("dp.setup"); });
+await page.reload();
+await page.waitForFunction(() => window.__dp && window.__dp.setupScreen);
+await page.click("#sIcon");
+await page.click('.ipick [data-i="🐶"]');
+await page.press("#sName", "Enter");                         // icon only
+await page.click("#sIcon");
+ok("icon picker: a taken icon is greyed out", await page.isDisabled('.ipick [data-i="🐶"]'));
+await page.click('.ipick [data-i="🦊"]');
+await page.fill("#sName", "דנה");
+await page.press("#sName", "Enter");                         // icon + name
+await page.fill("#sName", "רון");
+await page.press("#sName", "Enter");                         // name only
+const pl = (await S()).players.map((p) => [p.icon, p.name]);
+ok("players: icon only, icon + name, name only", JSON.stringify(pl) === JSON.stringify([["🐶", ""], ["🦊", "דנה"], ["", "רון"]]), JSON.stringify(pl));
+await page.press("#sName", "Enter");
+ok("nothing set → asks for a name or an animal", (await page.textContent("#sErr")).includes("חיה"));
+ok("team chips show the icon", (await page.textContent("#sTeams")).includes("🦊 דנה"));
+await page.click('#sPlayers .prow:nth-child(3) .pi');
+await page.click('.ipick [data-i="🐼"]');
+ok("change a player's icon from the list", (await S()).players[2].icon === "🐼");
+await page.screenshot({ path: `${OUT}/phase2-icons.png` });
+await page.click('#sPlayers .prow:nth-child(1) .pi');
+await page.screenshot({ path: `${OUT}/phase2-icon-picker.png` });
+await page.keyboard.press("Escape");
 
 ok("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();

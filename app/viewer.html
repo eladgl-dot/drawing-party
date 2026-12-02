@@ -12,7 +12,7 @@
   *{box-sizing:border-box} [hidden]{display:none !important}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Rubik,system-ui,sans-serif;overflow:hidden;cursor:none}
   #board{position:absolute;background:#fff;box-shadow:0 2px 20px #0001}
-  .pill{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:.6vh 1.2vw;font-size:2.2vh;font-weight:500}
+  .pill{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:.6vh 1.2vw;font-size:2.9vh;font-weight:500}
   .pill.ok{border-color:#9edcb9;color:#127a46}
   .pill.bad{border-color:#f3b0b3;color:#c22c33}
   .sp{flex:1}
@@ -20,20 +20,20 @@
   .dbg{position:absolute;bottom:1vh;left:50%;transform:translateX(-50%);display:flex;gap:.6vw;opacity:.55;z-index:30;pointer-events:none;white-space:nowrap}
   .dbg .pill{font-size:1.5vh;padding:.3vh .8vw}
   .toast{position:absolute;bottom:6vh;left:50%;transform:translateX(-50%);background:#1f2140;color:#fff;border-radius:999px;z-index:40;
-    padding:1.2vh 2.4vw;font-size:3vh;font-weight:700;box-shadow:0 6px 24px #0003;animation:pop 4s ease forwards}
+    padding:1.2vh 2.4vw;font-size:3.9vh;font-weight:700;box-shadow:0 6px 24px #0003;animation:pop 4s ease forwards}
   @keyframes pop{0%{opacity:0;transform:translate(-50%,2vh)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 
   /* live drawing HUD (mockup: tv-screens "ציור חי") */
   .hud{position:absolute;top:2vh;right:2vw;left:2vw;display:flex;gap:1vw;align-items:flex-start;pointer-events:none;z-index:5}
-  .team{background:var(--tc);color:#fff;border-radius:2vh;padding:1vh 2vw;font-size:3.2vh;font-weight:700;box-shadow:0 4px 14px #0003}
-  .team small{font-weight:400;opacity:.85;font-size:2.2vh}
-  .chip{background:var(--card);border:3px solid var(--line);border-radius:2vh;padding:.8vh 1.6vw;font-size:2.6vh;font-weight:700}
-  .clock{background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:2vh;padding:.4vh 2vw;font-size:6vh;font-weight:800;box-shadow:0 4px 14px #0002}
+  .team{background:var(--tc);color:#fff;border-radius:2vh;padding:1vh 2vw;font-size:4.2vh;font-weight:700;box-shadow:0 4px 14px #0003}
+  .team small{font-weight:400;opacity:.85;font-size:2.9vh}
+  .chip{background:var(--card);border:3px solid var(--line);border-radius:2vh;padding:.8vh 1.6vw;font-size:3.4vh;font-weight:700}
+  .clock{background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:2vh;padding:.4vh 2vw;font-size:7.8vh;font-weight:800;box-shadow:0 4px 14px #0002}
   .clock.low{background:#ff5a5f;color:#fff;border-color:#ff5a5f}
   .scores{position:absolute;bottom:2vh;left:2vw;display:flex;gap:.8vw;z-index:5}
-  .s{border-radius:1.6vh;padding:.8vh 1.4vw;font-size:2.8vh;font-weight:800;background:var(--card);border:2px solid var(--line)}
+  .s{border-radius:1.6vh;padding:.8vh 1.4vw;font-size:3.6vh;font-weight:800;background:var(--card);border:2px solid var(--line)}
   .s i{display:inline-block;width:1.6vh;height:1.6vh;border-radius:50%;margin-inline-end:.6vw}
-  .cat{position:absolute;bottom:2vh;right:2vw;background:var(--card);border-radius:1.6vh;padding:.8vh 1.4vw;font-size:2.6vh;border:2px solid var(--line);z-index:5}
+  .cat{position:absolute;bottom:2vh;right:2vw;background:var(--card);border-radius:1.6vh;padding:.8vh 1.4vw;font-size:3.4vh;border:2px solid var(--line);z-index:5}
   .emoji{position:absolute;left:50%;top:50%;font-size:22vh;filter:drop-shadow(0 8px 20px #0005);z-index:8;pointer-events:none;
     animation:flash 1.4s ease forwards}
   @keyframes flash{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}
@@ -42,23 +42,23 @@
   /* full screens */
   .scr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;z-index:10;background:var(--bg)}
   .scr b.big{font-size:8vh;font-weight:800}
-  .scr span{font-size:3.2vh;color:var(--muted)}
+  .scr span{font-size:4.2vh;color:var(--muted)}
   #scrCount,#scrPass{background:var(--tc);color:#fff}
   #scrCount span,#scrPass span{color:#fff;opacity:.9}
   #scrCount b{font-size:30vh;line-height:1}
   .split{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1.25fr;z-index:10;background:var(--bg)}
   .split .info{padding:5vh 3vw;display:flex;flex-direction:column;gap:2.4vh}
-  .split h2{margin:0;font-size:5vh}
-  .split .res{font-size:2.8vh;color:var(--muted)}
-  .bar{display:flex;align-items:center;gap:1.2vw;font-size:3vh;font-weight:700;margin:1vh 0}
+  .split h2{margin:0;font-size:6.5vh}
+  .split .res{font-size:3.6vh;color:var(--muted)}
+  .bar{display:flex;align-items:center;gap:1.2vw;font-size:3.9vh;font-weight:700;margin:1vh 0}
   .bar>span{width:16vh;flex:none;text-align:start}
-  .bar .fill{height:6vh;border-radius:1.6vh;display:flex;align-items:center;padding:0 1.2vw;font-size:3.4vh;font-weight:800;color:#fff;min-width:6vh}
-  .next{margin-top:auto;font-size:2.8vh;color:var(--muted)}
+  .bar .fill{height:6vh;border-radius:1.6vh;display:flex;align-items:center;padding:0 1.2vw;font-size:4.4vh;font-weight:800;color:#fff;min-width:6vh}
+  .next{margin-top:auto;font-size:3.6vh;color:var(--muted)}
   .replay{background:#fff;position:relative;border-inline-end:3px solid var(--line);display:flex;align-items:center;justify-content:center}
   #replayCv{width:100%;aspect-ratio:16/9;display:block}
-  .replay .lbl{position:absolute;top:2vh;right:1.5vw;background:#1f2140;color:#fff;border-radius:1.4vh;padding:.8vh 1.2vw;font-size:2.4vh}
+  .replay .lbl{position:absolute;top:2vh;right:1.5vw;background:#1f2140;color:#fff;border-radius:1.4vh;padding:.8vh 1.2vw;font-size:3.1vh}
   .thumbs{position:absolute;bottom:2vh;right:1.5vw;left:1.5vw;display:flex;gap:.8vw}
-  .thumbs span{flex:1;background:#f3f0ea;color:#1f2140;border-radius:1.2vh;padding:.8vh;font-size:2.4vh;border:3px solid #e5e0d8;text-align:center}
+  .thumbs span{flex:1;background:#f3f0ea;color:#1f2140;border-radius:1.2vh;padding:.8vh;font-size:3.1vh;border:3px solid #e5e0d8;text-align:center}
   .thumbs .on{border-color:var(--tc)}
   .thumbs .miss{opacity:.5;text-decoration:line-through}
   #scrWin{background:radial-gradient(circle at 50% 40%,#fff3d6,var(--bg) 70%)}

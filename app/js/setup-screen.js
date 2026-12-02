@@ -3,7 +3,7 @@
 import {
   AGES, CATEGORIES, TWISTS, MAX_PLAYERS, MAX_TEAMS, MIN_TEAMS,
   addPlayer, removePlayer, cycleAge, setTeamCount, movePlayer, shuffleTeams,
-  canStart, resetPlayers, resetWords, resetAll, loadSetup,
+  canStart, resetPlayers, resetWords, resetAll, loadSetup, PLAYER_ICONS, playerLabel, freeIcons, setIcon,
 } from "./setup.js";
 import { VERSION, serverVersion, hardRefresh } from "./version.js";
 
@@ -11,7 +11,7 @@ const KEY = "dp.setup";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ageLabel = (id) => AGES.find((a) => a.id === id).label;
 const ERR = {
-  empty: "צריך לכתוב שם", long: "השם ארוך מדי (עד 20 אותיות)", duplicate: "כבר יש שחקן בשם הזה",
+  empty: "כתבו שם או בחרו חיה", icon: "בחרו חיה מהרשימה", iconTaken: "החיה הזו כבר של שחקן אחר", long: "השם ארוך מדי (עד 20 אותיות)", duplicate: "כבר יש שחקן בשם הזה",
   full: "אפשר עד 20 שחקנים", age: "בחרו קבוצת גיל",
 };
 const START_ERR = { few: "הוסיפו לפחות שחקן אחד" };
@@ -33,7 +33,8 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
       <section class="card">
         <h2>שחקנים <span class="count" id="sPCount"></span></h2>
         <form class="addrow" id="sAdd" autocomplete="off">
-          <input id="sName" placeholder="שם השחקן" maxlength="20" dir="auto" enterkeyhint="done">
+          <button type="button" class="ibtn" id="sIcon" title="בחרו חיה (לא חובה)"></button>
+          <input id="sName" placeholder="שם (לא חובה)" maxlength="20" dir="auto" enterkeyhint="done">
           <select id="sAge">${AGES.map((a) => `<option value="${a.id}">${a.label}</option>`).join("")}</select>
           <button class="plus" title="הוסף">+</button>
         </form>
@@ -54,6 +55,37 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
     </main>`;
   const $ = (id) => root.querySelector("#" + id);
   $("sAge").value = lastAge;
+  let newIcon = "";                                // icon chosen for the next player
+  const showNewIcon = () => {
+    $("sIcon").textContent = newIcon || "🙂";
+    $("sIcon").classList.toggle("empty", !newIcon);
+  };
+  showNewIcon();
+
+  // ---------- icon picker (10 animals, each once per game) ----------
+  function openPicker(anchor, current, exceptId, onPick, allowNone = true) {
+    document.querySelector(".ipick")?.remove();
+    const free = freeIcons(s, exceptId);
+    const pop = document.createElement("div");
+    pop.className = "ipick";
+    pop.innerHTML = `<div class="ipt">בחרו חיה</div><div class="g">${PLAYER_ICONS.map((i) =>
+      `<button data-i="${i}" class="${i === current ? "on" : ""}" ${free.includes(i) ? "" : "disabled"}>${i}</button>`).join("")}</div>
+      ${allowNone ? `<button class="inone" data-i="">בלי חיה</button>` : ""}`;
+    document.body.append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.top = Math.min(innerHeight - pop.offsetHeight - 8, r.bottom + 6) + "px";
+    pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.right - pop.offsetWidth)) + "px";
+    pop.onclick = (e) => {
+      const b = e.target.closest("[data-i]");
+      if (!b || b.disabled) return;
+      pop.remove();
+      onPick(b.dataset.i);
+    };
+    setTimeout(() => document.addEventListener("pointerdown", function off(e) {
+      if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener("pointerdown", off, true); }
+    }, true));
+  }
+  $("sIcon").onclick = () => openPicker($("sIcon"), newIcon, null, (i) => { newIcon = i; showNewIcon(); $("sErr").textContent = ""; });
 
   function commit(next) {
     s = next;
@@ -71,12 +103,13 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
   // ---------- players ----------
   $("sAdd").onsubmit = (e) => {
     e.preventDefault();
-    const r = addPlayer(s, $("sName").value, $("sAge").value);
+    const r = addPlayer(s, $("sName").value, $("sAge").value, newIcon);
     if (!r.ok) { $("sErr").textContent = ERR[r.error]; return; }
     lastAge = $("sAge").value;
     localStorage.setItem("dp.lastAge", lastAge);
     $("sErr").textContent = "";
     $("sName").value = "";
+    newIcon = ""; showNewIcon();
     commit(r.setup);
     $("sName").focus();
   };
@@ -85,6 +118,10 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
     const row = e.target.closest("[data-pid]");
     if (!row) return;
     if (e.target.closest(".age")) commit(cycleAge(s, row.dataset.pid));
+    else if (e.target.closest(".pi")) {
+      const p = s.players.find((x) => x.id === row.dataset.pid);
+      openPicker(e.target.closest(".pi"), p.icon, p.id, (i) => commit(setIcon(s, p.id, i)), !!p.name);
+    }
     else if (e.target.closest(".x")) commit(removePlayer(s, row.dataset.pid));
   };
 
@@ -235,7 +272,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
     const main = root.querySelector("main"), top = main.scrollTop;   // narrow screens scroll the page: stay put
     $("sPCount").textContent = `${s.players.length} / ${MAX_PLAYERS}`;
     $("sPlayers").innerHTML = s.players.length
-      ? s.players.map((p) => `<div class="prow" data-pid="${p.id}"><span class="n" dir="auto">${esc(p.name)}</span>
+      ? s.players.map((p) => `<div class="prow" data-pid="${p.id}"><button class="pi ${p.icon ? "" : "empty"}" title="החלפת חיה">${p.icon || "🙂"}</button><span class="n" dir="auto">${p.name ? esc(p.name) : '<i class="noname">(בלי שם)</i>'}</span>
           <button class="age" title="שנה גיל">${ageLabel(p.age)}</button><button class="x" title="הסר">✕</button></div>`).join("")
       : `<div class="empty">עוד אין שחקנים. כתבו שם ולחצו +</div>`;
 
@@ -244,7 +281,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
     $("sTeams").innerHTML = s.teams.map((t) => `
       <div class="team" data-tid="${t.id}" style="border-color:${t.color};background:${t.color}1f">
         <h3><span class="dot" style="background:${t.color}"></span>${esc(t.name)}<span class="count">${t.players.length}</span></h3>
-        ${t.players.map((id) => `<button class="chip" data-pid="${id}" dir="auto">${esc(byId.get(id).name)}</button>`).join("")}
+        ${t.players.map((id) => `<button class="chip" data-pid="${id}" dir="auto">${esc(playerLabel(byId.get(id)))}</button>`).join("")}
       </div>`).join("");
     $("sTCount").textContent = s.teams.length;
     $("sTMinus").disabled = s.teams.length <= MIN_TEAMS;
