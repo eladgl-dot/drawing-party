@@ -110,7 +110,8 @@ export function runHowto(el, { startAt, now = Date.now, onEnd = () => {} }) {
       if (left > 0 && left <= lens[i]) tip = path.getPointAtLength(part);
       left -= lens[i];
     });
-    if (tip && p < 1) { hand.setAttribute("x", tip.x - 0.6); hand.setAttribute("y", tip.y + 1.2); } else hand.setAttribute("x", -20);
+    if (tip && p < 1) { hand.setAttribute("x", tip.x - 0.6); hand.setAttribute("y", tip.y + 1.2); hand.style.visibility = "visible"; }
+    else hand.style.visibility = "hidden";
     // shouted guesses
     const g = GUESSES.filter((x) => t >= x.at).length;
     if (g !== guessShown) {

@@ -279,7 +279,7 @@ function showHowto(st) {
   howtoAt = st.at;
   const box = Object.assign(document.createElement("div"), { id: "howtoBox" });
   document.body.append(box);
-  howtoStop = runHowto(box, { startAt: st.at, now: () => relay.now() });
+  howtoStop = runHowto(box, { startAt: st.at, now: () => relay.now(), onEnd: () => { howtoStop = null; box.remove(); only("wait"); } });
 }
 relay.onState((st) => {
   S = st;
@@ -354,10 +354,11 @@ setInterval(clockTick, 200);
 // Owner answers 4A/5A/6/7A: each drawing replays in about 5 s (fast-forward look), its word pops up
 // when it ends, then the next drawing; all the turn's drawings loop until the next screen.
 const REPLAY_MS = 5000, REVEAL_MS = 1800, EMPTY_MS = 1200;
-let replayBoard = null, replaySubs = [], replayRaf = 0, replayKey = "";
+let replayBoard = null, replaySubs = [], replayRaf = 0, replayKey = "", replayWait = 0;
 function stopReplay() {
   replaySubs.forEach((f) => f()); replaySubs = [];
   cancelAnimationFrame(replayRaf); replayRaf = 0; replayKey = "";
+  clearTimeout(replayWait); replayWait = 0;
 }
 function showBetween(st) {
   const r = st.result, n = r.words.length;
@@ -375,14 +376,14 @@ function showBetween(st) {
   replayBoard.resize();
   const ops = r.words.map(() => []);
   r.words.forEach((w, i) => replaySubs.push(relay.watchCanvas(w.cv, (m) => ops[i].push(m))));
-  let cur = -1, steps = [], applied = 0, t0 = 0, revealed = false;
+  let cur = -1, steps = [], applied = 0, t0 = 0, revealed = false, seen = 0;
   const thumbs = (i) => {
     $("bThumbs").innerHTML = n < 2 ? "" : r.words.map((w, j) =>
       `<span class="${j === i ? "on" : ""} ${w.ok ? "" : "miss"}">${esc(w.w)}${w.ok ? " ✔" : ""}</span>`).join("");
   };
   const begin = (i) => {
     cur = i; t0 = performance.now(); applied = 0; revealed = false;
-    steps = replaySteps(ops[i]);
+    steps = replaySteps(ops[i]); seen = ops[i].length;
     replayBoard.load([]);
     $("bReveal").hidden = true;
     $("bFF").classList.remove("done");
@@ -390,6 +391,7 @@ function showBetween(st) {
     thumbs(i);
   };
   const frame = () => {
+    if (ops[cur].length !== seen && !revealed) { steps = replaySteps(ops[cur]); seen = ops[cur].length; }   // late ops (Firebase)
     const t = performance.now() - t0, len = steps.length ? REPLAY_MS : EMPTY_MS;
     if (t < len) {
       const due = stepsDue(steps.length, t, REPLAY_MS);
@@ -408,7 +410,13 @@ function showBetween(st) {
     replayRaf = requestAnimationFrame(frame);
   };
   thumbs(0);
-  setTimeout(() => { if (replayKey === key) { begin(0); frame(); } }, 400);   // give the drawing a moment to arrive
+  const t1 = performance.now();                  // start when word 1's drawing has arrived (or after 1.5 s)
+  const wait = () => {
+    if (replayKey !== key) return;
+    if (ops[0].length || performance.now() - t1 > 1500) { setTimeout(() => { if (replayKey === key) { begin(0); frame(); } }, 250); return; }
+    replayWait = setTimeout(wait, 100);
+  };
+  replayWait = setTimeout(wait, 100);
 }
 addEventListener("resize", () => replayBoard && replayBoard.resize());
 

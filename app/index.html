@@ -211,12 +211,13 @@ const setupScreen = initSetupScreen($("setup"), {
 // ================= how to play (owner answer: TV by default; no TV → ask) =================
 let howtoEnd = null;
 function closeHowto() {
+  clearTimeout(howtoTvTimer);
   if (howtoEnd) { howtoEnd(); howtoEnd = null; }
   document.getElementById("howtoUi")?.remove();
 }
 function startHowto() {
   closeHowto();
-  if (!play) return;
+  if (!play || play.running) return;
   const tv = !window.__dpNoTv && (relay.mode === "local" || !!(castCtl && castCtl.isCasting()));
   const ui = Object.assign(document.createElement("div"), { id: "howtoUi", className: "hsheet" });
   document.body.append(ui);
@@ -242,7 +243,7 @@ function startHowto() {
     ui.querySelector(".hclose").onclick = closeHowto;
   };
 }
-let howtoWaitTv = false;                           // the "no TV" question is open: a TV connecting starts it there
+let howtoWaitTv = false, howtoTvTimer = 0;         // the "no TV" question is open: a TV connecting starts it there
 let play = null;
 function showScreen(which) {
   $("setup").hidden = which !== "setup";
@@ -544,7 +545,7 @@ castCtl = initCast({
     }
     // A game needs the TV: losing it pauses the game; getting it back lets it go on.
     if (play) { if (state === "casting") play.tvBack(); else if (state !== "connecting" && state !== "loading") play.tvLost(); }
-    if (state === "casting" && howtoWaitTv) { howtoWaitTv = false; setTimeout(startHowto, 1500); }   // TV page needs a moment to load
+    if (state === "casting" && howtoWaitTv) { howtoWaitTv = false; howtoTvTimer = setTimeout(startHowto, 3000); }   // TV page needs a moment to load
     $("resend").hidden = state !== "casting";
     if (state === "ready" || state === "no-devices") { castSince = 0; reconnects = 0; }
     scheduleRecast();

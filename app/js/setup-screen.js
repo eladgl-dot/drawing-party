@@ -63,8 +63,11 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
   showNewIcon();
 
   // ---------- icon picker (10 animals, each once per game) ----------
+  let pickerFor = null;
   function openPicker(anchor, current, exceptId, onPick, allowNone = true) {
-    document.querySelector(".ipick")?.remove();
+    const open = document.querySelector(".ipick");
+    if (open) { open.remove(); if (pickerFor === anchor) { pickerFor = null; return; } }
+    pickerFor = anchor;
     const free = freeIcons(s, exceptId);
     const pop = document.createElement("div");
     pop.className = "ipick";
@@ -82,7 +85,8 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       onPick(b.dataset.i);
     };
     setTimeout(() => document.addEventListener("pointerdown", function off(e) {
-      if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener("pointerdown", off, true); }
+      if (pop.contains(e.target) || anchor.contains(e.target)) return;   // the button itself toggles on click
+      pop.remove(); pickerFor = null; document.removeEventListener("pointerdown", off, true);
     }, true));
   }
   $("sIcon").onclick = () => openPicker($("sIcon"), newIcon, null, (i) => { newIcon = i; showNewIcon(); $("sErr").textContent = ""; });
