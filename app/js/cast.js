@@ -38,7 +38,12 @@ export function initCast({ appId, namespace, getUrl, getForce = () => false, onS
     });
     context.addEventListener(f.CastContextEventType.SESSION_STATE_CHANGED, (e) => {
       const S = f.SessionState;
-      if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) sendPage();
+      if (e.sessionState === S.SESSION_STARTED) sendPage();
+      else if (e.sessionState === S.SESSION_RESUMED) {
+        // Tablet page reopened while the TV still shows our page: just report it (no reload on the TV).
+        const session = context.getCurrentSession();
+        onStatus("casting", session ? session.getCastDevice().friendlyName : "");
+      }
       else if (e.sessionState === S.SESSION_START_FAILED) onStatus("error", "start failed");
       else if (e.sessionState === S.SESSION_ENDED) onStatus("ready");
     });

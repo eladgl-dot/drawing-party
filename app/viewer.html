@@ -112,7 +112,8 @@ function startReceiver() {
       const NS = "urn:x-cast:com.madmod.dashcast";   // the tablet keeps talking DashCast's language
       ctx.addCustomMessageListener(NS, (e) => {
         const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
-        if (d && d.url) location.href = d.url;      // timed reconnect / "send again"
+        // timed reconnect / "send again": only our own site, never another address a stranger sends
+        if (d && d.url && new URL(d.url, location.href).origin === location.origin) location.href = d.url;
       });
       const opts = new f.CastReceiverOptions();
       opts.disableIdleTimeout = true;               // Google's switch for non-media apps
@@ -138,15 +139,18 @@ try {
   $("waitText").textContent = "לא הצלחתי להתחבר";
   throw e;
 }
-$("conn").textContent = (relay.mode === "firebase" ? "☁️ מחובר" : "💻 מקומי") + " · משחק " + sid;
-$("conn").className = "pill ok";
+// Connection pill follows the real connection (Firebase reports when it drops and comes back).
+relay.onConnection((up) => {
+  $("conn").textContent = (relay.mode === "firebase" ? (up ? "☁️ מחובר" : "⚠️ אין חיבור") : "💻 מקומי") + " · משחק " + sid;
+  $("conn").className = "pill " + (up ? "ok" : "bad");
+});
 $("waitText").textContent = "מחכים לציור מהטאבלט…";
 
 // Lag: time from the tablet sending a chunk to it being drawn here (server-synced clocks).
 const lags = [];
 relay.onMessage((msg) => {
   $("wait").hidden = true;
-  renderer.apply(msg);
+  try { renderer.apply(msg); } catch (e) { console.warn("bad message skipped", msg, e); return; }
   if (msg.type === "pts" && msg.t) {
     const lag = relay.now() - msg.t;
     if (lag >= 0 && lag < 10000) {     // skip old chunks replayed on connect

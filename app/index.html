@@ -28,6 +28,7 @@
   google-cast-launcher{display:block;width:30px;height:26px;--disconnected-color:#eceaff;--connected-color:#6ee7a8}
   .tvpill{padding:6px 12px;border-radius:999px;background:#1e2036e6;border:2px solid var(--line);font-size:14px;white-space:nowrap}
   .tvpill.ok{background:#123726e6;border-color:#1f6b45;color:#6ee7a8}
+  .tvpill.bad{background:#3a1d28e6;border-color:#7a2c3c;color:#ff9aa0}
   .side{position:fixed;bottom:12px;display:flex;gap:8px;z-index:5}
   .side.r{right:12px} .side.l{left:12px}
   .act{height:58px;padding:0 18px;border-radius:18px;background:var(--card);border:2px solid var(--line);
@@ -77,6 +78,7 @@
   <div class="fab" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
   <button class="fab" id="setBtn" title="הגדרות בדיקה">⚙️</button>
   <span class="tvpill" id="tvPill">📺 לא משודר</span>
+  <span class="tvpill bad" id="syncErr" hidden title="ציור לא הגיע לטלוויזיה. בדקו את החיבור לאינטרנט">⚠️ לא מסונכרן</span>
 </div>
 <div class="pop" id="setPop" hidden>
   <div><span class="pill" id="mode">…</span> <span class="pill" id="sid">…</span></div>
@@ -203,6 +205,20 @@ function emit(msg, undoable = true) {
 }
 const nextUndo = () => [...mine].reverse().find((id) => !board.model.isUndone(id));
 
+// Start from what is already stored (Firebase), so after a reload the tablet matches the TV.
+const UNDOABLE = new Set(["start", "shape", "fill", "bg", "del", "clear"]);
+for (const msg of relay.history) {
+  board.apply(msg);
+  if (UNDOABLE.has(msg.type) && msg.id) mine.push(msg.id);
+}
+if (relay.history.length) { $("hint").hidden = true; $("undo").disabled = !nextUndo(); }
+
+// A refused or failed write means the TV no longer matches: say so plainly.
+relay.onError((e) => {
+  console.warn("relay send failed", e);
+  $("syncErr").hidden = false;
+});
+
 // ================= tools state + pop-up =================
 const PALETTE = ["#1f2140", "#ffffff", "#9aa0a6", "#8b5a2b", "#ff5a5f", "#ff9f1c", "#ffd23f",
                  "#22b573", "#00c2c7", "#2d9cff", "#7b5cff", "#ff77c8", "#000000"];
@@ -291,28 +307,50 @@ function cancelGesture() {
     clearInterval(flushTimer); pending = [];
     board.apply({ type: "undo", target: gesture.id });
     relay.send({ type: "undo", target: gesture.id });
+  } else if (gesture.kind === "erase-hit") {          // a zoom started: give back what this touch erased
+    for (const id of gesture.dels) { board.apply({ type: "undo", target: id }); relay.send({ type: "undo", target: id }); }
   }
   board.setPreview(null);
   gesture = null;
+  $("undo").disabled = !nextUndo();
 }
 
+// Stroke eraser: lines and shapes first (top-most), a fill only when nothing else is under the finger.
 function strokeEraseAt(x, y) {
   const tol = 14 / board.view.s;
   const items = board.model.visible();
-  for (let i = items.length - 1; i >= 0; i--) {
-    if (hitItem(items[i], x, y, tol)) { emit({ type: "del", id: newId(), target: items[i].id }); return; }
+  for (const pass of ["things", "fill"]) {
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      if ((it.type === "fill") !== (pass === "fill")) continue;
+      if (hitItem(it, x, y, tol)) {
+        const id = newId();
+        emit({ type: "del", id, target: it.id });
+        gesture.dels.push(id);
+        return;
+      }
+    }
   }
 }
 
+const MAX_FILL = 900000;            // characters; the database rule allows up to 1,000,000
 function fillAt(x, y) {
   const px = board.pixels();
   let mask = floodFill(px, MODEL_W, MODEL_H, x * MODEL_W, y * MODEL_H);
   if (!mask.some((v) => v)) return;
   mask = dilate(mask, MODEL_W, MODEL_H);
-  emit({ type: "fill", id: newId(), c: st.color, runs: encodeRuns(mask, MODEL_W, MODEL_H) });
+  const runs = encodeRuns(mask, MODEL_W, MODEL_H);
+  if (runs.length > MAX_FILL) { toast("השטח מפורט מדי למילוי. נסו שטח סגור יותר"); return; }
+  emit({ type: "fill", id: newId(), c: st.color, runs });
+}
+function toast(text) {
+  const t = Object.assign(document.createElement("div"), { className: "toast", textContent: text });
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2600);
 }
 
 pad.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" || (e.isPrimary && !gesture)) pointers.clear();   // drop fingers whose "up" was lost
   try { pad.setPointerCapture(e.pointerId); } catch {}
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (swallow) return;
@@ -325,19 +363,21 @@ pad.addEventListener("pointerdown", (e) => {
   }
   if (pointers.size > 1 || pinched) return;       // only the first finger draws
   const [x, y] = board.toNorm(e.clientX, e.clientY);
+  const pid = e.pointerId;
   if (st.tool === "brush" || st.tool === "erase") {
-    gesture = { kind: "stroke", id: newId() };
+    gesture = { kind: "stroke", id: newId(), pid };
     emit({ type: "start", id: gesture.id, tool: st.tool, c: st.color, w: widthOf(isEraser() ? st.eraseN : st.brushN) });
     pending = [[x, y]];
     flush();
-    flushTimer = setInterval(flush, 40);
+    clearInterval(flushTimer);
+    flushTimer = setInterval(flush, 60);           // ~16 small messages per second while drawing
   } else if (st.tool === "strokeErase") {
-    gesture = { kind: "erase-hit" };
+    gesture = { kind: "erase-hit", dels: [], pid };
     strokeEraseAt(x, y);
   } else if (st.tool === "shape") {
-    gesture = { kind: "shape", a: [x, y, x, y] };
+    gesture = { kind: "shape", a: [x, y, x, y], pid };
   } else if (st.tool === "fill") {
-    fillAt(x, y);
+    gesture = { kind: "fill", x, y, cx: e.clientX, cy: e.clientY, pid };   // fills when the finger lifts
   }
 });
 
@@ -355,10 +395,10 @@ pad.addEventListener("pointermove", (e) => {
     showZoom();
     return;
   }
-  if (!gesture || swallow) return;
+  if (!gesture || swallow || e.pointerId !== gesture.pid) return;
   if (gesture.kind === "stroke") {
-    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-    for (const ev of evs) pending.push(board.toNorm(ev.clientX, ev.clientY));
+    const co = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const ev of co.length ? co : [e]) pending.push(board.toNorm(ev.clientX, ev.clientY));
   } else if (gesture.kind === "erase-hit") {
     strokeEraseAt(...board.toNorm(e.clientX, e.clientY));
   } else if (gesture.kind === "shape") {
@@ -372,23 +412,25 @@ pad.addEventListener("pointermove", (e) => {
   }
 });
 
-function endPointer(e) {
+function endPointer(e, cancelled = false) {
   pointers.delete(e.pointerId);
   if (pointers.size < 2) pinch = null;
   if (pointers.size === 0) { pinched = false; swallow = false; }
-  if (!gesture) return;
+  if (!gesture || e.pointerId !== gesture.pid) return;   // another finger lifted: the drawing goes on
   if (gesture.kind === "stroke") { flush(); clearInterval(flushTimer); }
   else if (gesture.kind === "shape") {
     board.setPreview(null);
     const [x0, y0, x1, y1] = gesture.a;
-    if (Math.abs(x1 - x0) * MODEL_W > 4 || Math.abs(y1 - y0) * MODEL_H > 4) {
+    if (!cancelled && (Math.abs(x1 - x0) * MODEL_W > 4 || Math.abs(y1 - y0) * MODEL_H > 4)) {
       emit({ type: "shape", id: newId(), shape: st.shape, c: st.color, w: widthOf(st.brushN), a: gesture.a });
     }
+  } else if (gesture.kind === "fill") {
+    if (!cancelled && Math.hypot(e.clientX - gesture.cx, e.clientY - gesture.cy) < 16) fillAt(gesture.x, gesture.y);
   }
   gesture = null;
 }
-pad.addEventListener("pointerup", endPointer);
-pad.addEventListener("pointercancel", (e) => { if (gesture && gesture.kind === "shape") board.setPreview(null); endPointer(e); });
+pad.addEventListener("pointerup", (e) => endPointer(e));
+pad.addEventListener("pointercancel", (e) => endPointer(e, true));
 
 // ================= Cast (TV) =================
 // castSince: when this casting run started (TV shows uptime from it); reconnects: timed re-sends so far.

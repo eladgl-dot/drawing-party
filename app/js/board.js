@@ -11,7 +11,7 @@ export function createBoard(canvas, { bg = "#ffffff" } = {}) {
   const ctx = canvas.getContext("2d");
   const view = { s: 1, ox: 0, oy: 0 };          // zoom and pan, in CSS px of the screen canvas
   let preview = null;                            // (ctx) => draws a temporary shape, model px
-  let frame = 0;
+  let frame = 0, dirty = false;                  // dirty: ink must be redrawn from the model (once per frame)
 
   // ---------- drawing items on the ink layer ----------
   function style(c, w) {
@@ -74,6 +74,7 @@ export function createBoard(canvas, { bg = "#ffffff" } = {}) {
   // ---------- screen ----------
   function render() {
     frame = 0;
+    if (dirty) { dirty = false; rebuild(); }
     const W = canvas.width, H = canvas.height, k = W / canvas.getBoundingClientRect().width || 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = model.bg;
@@ -108,9 +109,10 @@ export function createBoard(canvas, { bg = "#ffffff" } = {}) {
     view,
     apply(msg) {
       const r = model.apply(msg);
-      if (r.kind === "add") drawItem(r.item, 0);
+      if (dirty) { /* a full redraw is pending and will include this item */ }
+      else if (r.kind === "add") drawItem(r.item, 0);
       else if (r.kind === "append") drawItem(r.item, r.from);
-      else if (r.kind === "rebuild") rebuild();
+      else if (r.kind === "rebuild") dirty = true;      // many undos/deletes in a row = one redraw
       if (r.kind !== "none") schedule();
       return r;
     },
@@ -126,6 +128,7 @@ export function createBoard(canvas, { bg = "#ffffff" } = {}) {
     setPreview(fn) { preview = fn; schedule(); },
     /** The full picture (background + ink) as RGBA pixels, 1920x1080, for the fill bucket. */
     pixels() {
+      if (dirty) { dirty = false; rebuild(); }       // a fill right after an undo must see the new picture
       const c = document.createElement("canvas");
       c.width = MODEL_W; c.height = MODEL_H;
       const x = c.getContext("2d", { willReadFrequently: true });

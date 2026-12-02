@@ -42,11 +42,33 @@ const tool = (t, extra = {}) => tab.evaluate(([t, extra]) => { Object.assign(win
 const color = (c) => tab.evaluate((c) => window.__dp.setColor(c), c);
 
 // Same picture on both sides: compare the 1920x1080 picture pixel by pixel.
+let lastDiff = "";
 async function samePicture() {
   await tv.waitForTimeout(250);
-  const grab = (p) => p.evaluate(() => Array.from(window.__dp.board.pixels()).join(","));
+  // 192x108 grid of average colours, computed inside each page (moving 8 million numbers out is too slow).
+  // Tolerance: anti-aliasing of the same line can differ by a few levels between canvases; a missing
+  // or extra item changes a cell by far more.
+  const grab = (p) => p.evaluate(() => {
+    const d = window.__dp.board.pixels(), out = new Array(192 * 108 * 3).fill(0);
+    for (let y = 0; y < 1080; y++) for (let x = 0; x < 1920; x++) {
+      const i = (y * 1920 + x) * 4, c = (Math.floor(y / 10) * 192 + Math.floor(x / 10)) * 3;
+      out[c] += d[i]; out[c + 1] += d[i + 1]; out[c + 2] += d[i + 2];
+    }
+    return out.map((v) => v / 100);
+  });
   const [a, b] = await Promise.all([grab(tab), grab(tv)]);
-  return a === b;
+  let worst = 0;
+  for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i]));
+  const bad = worst > 4 ? [1] : [];
+  lastDiff = `largest cell difference ${worst.toFixed(2)}`;
+  if (bad.length) {
+    const model = (p) => p.evaluate(() => JSON.stringify(window.__dp.board.model.visible().map((i) => ({ ...i, runs: i.runs && i.runs.length }))));
+    const [ma, mb] = await Promise.all([model(tab), model(tv)]);
+    lastDiff += ma === mb ? " · same data" : ` · DATA DIFFERS
+TAB ${ma}
+TV  ${mb}`;
+  }
+  return bad.length === 0;
 }
 const pixelAt = (p, x, y) => p.evaluate(([x, y]) => {
   const d = window.__dp.board.pixels(), i = (Math.floor(y * 1080) * 1920 + Math.floor(x * 1920)) * 4;
@@ -57,7 +79,7 @@ const count = (p) => p.evaluate(() => window.__dp.board.model.visible().length);
 // 1. brush
 await tool("brush"); await color("#1f2140");
 await drag([[0.1, 0.2], [0.3, 0.25], [0.45, 0.2]]);
-ok("brush: TV matches tablet", await samePicture());
+ok("brush: TV matches tablet", await samePicture(), lastDiff);
 
 // 2. rectangle, then fill inside it
 await tool("shape", { shape: "rect" }); await color("#2d9cff");
@@ -88,7 +110,7 @@ const before = await count(tab);
 await tool("strokeErase");
 await tap(0.3, 0.25);
 ok("stroke eraser removed one item", (await count(tab)) === before - 1 && (await count(tv)) === before - 1);
-ok("stroke eraser: TV matches tablet", await samePicture());
+ok("stroke eraser: TV matches tablet", await samePicture(), lastDiff);
 
 // 6. background colour, then undo it
 await color("#ffeeaa");
@@ -96,7 +118,7 @@ await tab.evaluate(() => document.getElementById("bgBtn").click());
 ok("background changed on the TV", (await pixelAt(tv, 0.02, 0.02)) === "255,238,170");
 await tab.click("#undo");
 ok("undo restores the background", (await pixelAt(tv, 0.02, 0.02)) === "255,255,255");
-ok("undo: TV matches tablet", await samePicture());
+ok("undo: TV matches tablet", await samePicture(), lastDiff);
 
 // 7. clear (confirm) and undo the clear
 tab.once("dialog", (d) => d.accept());
