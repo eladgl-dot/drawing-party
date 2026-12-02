@@ -1,0 +1,244 @@
+// Setup screen (tablet): players, teams, game options, ⚙️ settings and resets.
+// State and rules live in setup.js; this file only draws it and handles taps.
+import {
+  AGES, CATEGORIES, TWISTS, MAX_PLAYERS, MAX_TEAMS, MIN_TEAMS,
+  addPlayer, removePlayer, cycleAge, setTeamCount, movePlayer, moveToNextTeam, shuffleTeams,
+  canStart, resetPlayers, resetWords, resetAll, loadSetup,
+} from "./setup.js";
+
+const KEY = "dp.setup";
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ageLabel = (id) => AGES.find((a) => a.id === id).label;
+const ERR = {
+  empty: "צריך לכתוב שם", long: "השם ארוך מדי (עד 20 אותיות)", duplicate: "כבר יש שחקן בשם הזה",
+  full: "אפשר עד 20 שחקנים", age: "בחרו קבוצת גיל",
+};
+const START_ERR = { few: "הוסיפו לפחות 2 שחקנים", "team-empty": "בכל קבוצה צריך להיות לפחות שחקן אחד" };
+
+export function initSetupScreen(root, { onStart, onChange = () => {} }) {
+  let s = loadSetup(localStorage.getItem(KEY));
+  let lastAge = localStorage.getItem("dp.lastAge") || "adult";
+
+  root.innerHTML = `
+    <header>
+      <div class="logo">🎨 מסיבת <span>ציורים</span></div>
+      <div class="sp"></div>
+      <span class="tvpill tv-sync">📺 לא משודר</span>
+      <div class="hbtn" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
+      <button class="hbtn" disabled title="גלריה (בקרוב)">🖼️ גלריה</button>
+      <button class="hbtn" id="sOpenSettings" title="הגדרות">⚙️</button>
+    </header>
+    <main>
+      <section class="card">
+        <h2>שחקנים <span class="count" id="sPCount"></span></h2>
+        <form class="addrow" id="sAdd" autocomplete="off">
+          <input id="sName" placeholder="שם השחקן" maxlength="20" dir="auto" enterkeyhint="done">
+          <select id="sAge">${AGES.map((a) => `<option value="${a.id}">${a.label}</option>`).join("")}</select>
+          <button class="plus" title="הוסף">+</button>
+        </form>
+        <div class="err" id="sErr"></div>
+        <div class="plist" id="sPlayers"></div>
+      </section>
+      <section class="card">
+        <h2>קבוצות <span class="count">גוררים שם לקבוצה אחרת, או נוגעים בו</span></h2>
+        <div class="teams" id="sTeams"></div>
+        <div class="trow">
+          מספר קבוצות
+          <div class="stepper"><button id="sTMinus">−</button><span id="sTCount"></span><button id="sTPlus">+</button></div>
+          <div class="sp"></div>
+          <button class="btn2" id="sShuffle">🎲 ערבב קבוצות</button>
+        </div>
+      </section>
+      <section class="card" id="sGame"></section>
+    </main>`;
+  const $ = (id) => root.querySelector("#" + id);
+  $("sAge").value = lastAge;
+
+  function commit(next) {
+    s = next;
+    localStorage.setItem(KEY, JSON.stringify(s));
+    render();
+    onChange(s);
+  }
+  function toast(text) {
+    const t = document.createElement("div");
+    t.className = "toast"; t.textContent = text;
+    document.body.append(t);
+    setTimeout(() => t.remove(), 2200);
+  }
+
+  // ---------- players ----------
+  $("sAdd").onsubmit = (e) => {
+    e.preventDefault();
+    const r = addPlayer(s, $("sName").value, $("sAge").value);
+    if (!r.ok) { $("sErr").textContent = ERR[r.error]; return; }
+    lastAge = $("sAge").value;
+    localStorage.setItem("dp.lastAge", lastAge);
+    $("sErr").textContent = "";
+    $("sName").value = "";
+    commit(r.setup);
+    $("sName").focus();
+  };
+  $("sName").oninput = () => { $("sErr").textContent = ""; };
+  $("sPlayers").onclick = (e) => {
+    const row = e.target.closest("[data-pid]");
+    if (!row) return;
+    if (e.target.closest(".age")) commit(cycleAge(s, row.dataset.pid));
+    else if (e.target.closest(".x")) commit(removePlayer(s, row.dataset.pid));
+  };
+
+  // ---------- teams: tap = next team, drag = chosen team ----------
+  $("sTMinus").onclick = () => commit(setTeamCount(s, s.teams.length - 1));
+  $("sTPlus").onclick = () => commit(setTeamCount(s, s.teams.length + 1));
+  $("sShuffle").onclick = () => { commit(shuffleTeams(s)); toast("🎲 הקבוצות עורבבו"); };
+
+  let drag = null;
+  $("sTeams").addEventListener("pointerdown", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    drag = { pid: chip.dataset.pid, chip, x: e.clientX, y: e.clientY, moving: false, ghost: null, over: null };
+    try { chip.setPointerCapture(e.pointerId); } catch {}
+  });
+  $("sTeams").addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    if (!drag.moving && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
+      drag.moving = true;
+      drag.chip.classList.add("drag");
+      drag.ghost = Object.assign(document.createElement("div"), { className: "ghost", textContent: drag.chip.textContent });
+      document.body.append(drag.ghost);
+    }
+    if (!drag.moving) return;
+    Object.assign(drag.ghost.style, { left: e.clientX + "px", top: e.clientY + "px" });
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(".team");
+    if (over !== drag.over) { drag.over?.classList.remove("over"); over?.classList.add("over"); drag.over = over; }
+  });
+  const endDrag = (e, cancelled) => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    d.ghost?.remove(); d.over?.classList.remove("over"); d.chip.classList.remove("drag");
+    if (cancelled) return;
+    if (!d.moving) commit(moveToNextTeam(s, d.pid));
+    else if (d.over) commit(movePlayer(s, d.pid, d.over.dataset.tid));
+  };
+  $("sTeams").addEventListener("pointerup", (e) => endDrag(e, false));
+  $("sTeams").addEventListener("pointercancel", (e) => endDrag(e, true));
+
+  // ---------- game options ----------
+  $("sGame").onclick = (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b || b.disabled) return;
+    const a = b.dataset.act, n = structuredClone(s);
+    if (a === "single" || a === "multi") n.mode = a;
+    else if (a === "wMinus") n.wordsPerTurn = Math.max(1, n.wordsPerTurn - 1);
+    else if (a === "wPlus") n.wordsPerTurn = Math.min(10, n.wordsPerTurn + 1);
+    else if (a === "cMinus") n.cycles = Math.max(1, n.cycles - 1);
+    else if (a === "cPlus") n.cycles = Math.min(10, n.cycles + 1);
+    else if (a === "crazy") n.crazy = !n.crazy;
+    else if (a === "how") { toast("ההסבר בטלוויזיה יגיע בשלב 7"); return; }
+    else if (a === "start") {
+      const r = canStart(s);
+      if (!r.ok) { root.querySelector("#sStartErr").textContent = START_ERR[r.reason]; return; }
+      onStart(s);
+      return;
+    }
+    commit(n);
+  };
+
+  // ---------- settings sheet ----------
+  $("sOpenSettings").onclick = () => openSettings();
+  function openSettings() {
+    const sheet = document.createElement("div");
+    sheet.className = "sheet";
+    document.body.append(sheet);
+    const draw = () => {
+      const st = s.settings;
+      const sw = (key, on) => `<button class="switch" role="switch" data-sw="${key}" aria-checked="${on}"></button>`;
+      sheet.innerHTML = `<div class="box">
+        <h2>⚙️ הגדרות <span class="sp"></span><button class="hbtn" data-close title="סגור">✕</button></h2>
+        <h3>טיימר</h3>
+        <div class="row">טיימר פעיל ${sw("timerOn", st.timerOn)}</div>
+        <div class="agegrid" ${st.timerOn ? "" : 'style="opacity:.45"'}>${AGES.map((a) => `
+          <div>${a.label}<div class="stepper"><button data-tm="${a.id}" data-d="-15">−</button><span>${st.timer[a.id]} ש׳</span><button data-tm="${a.id}" data-d="15">+</button></div></div>`).join("")}
+        </div>
+        <h3>קטגוריות מילים</h3>
+        <div class="chips">${CATEGORIES.map((c) => `<button class="tog ${st.categories.includes(c.id) ? "on" : ""}" data-cat="${c.id}">${c.label}</button>`).join("")}</div>
+        <h3>טלוויזיה</h3>
+        <div class="row">הצג את הקטגוריה כרמז ${sw("showCategory", st.showCategory)}</div>
+        <div class="row">טלוויזיה במצב כהה ${sw("tvDark", st.tvDark)}</div>
+        <h3>מצב מטורף – אילו הפתעות</h3>
+        <div class="chips">${TWISTS.map((t) => `<button class="tog ${st.twists[t.id] ? "on" : ""}" data-tw="${t.id}">${t.icon} ${t.label}</button>`).join("")}</div>
+        <h3>ציור</h3>
+        <div class="row">הגדלה בשתי אצבעות ${sw("zoom", st.zoom)}</div>
+        <div class="row">כפתור חם/קר 🔥🧊 ${sw("hotCold", st.hotCold)}</div>
+        <div class="row">צלילים ${sw("sounds", st.sounds)}</div>
+        <h3>איפוס</h3>
+        <div class="resets">
+          <button class="danger" data-reset="players">איפוס שחקנים</button>
+          <button class="danger" data-reset="words">איפוס מילים (${s.usedWords.length} בשימוש)</button>
+          <button class="danger big" data-reset="all">איפוס מלא</button>
+        </div>
+      </div>`;
+    };
+    draw();
+    sheet.onclick = (e) => {
+      if (e.target === sheet || e.target.closest("[data-close]")) { sheet.remove(); return; }
+      const n = structuredClone(s), st = n.settings;
+      const t = e.target.closest("[data-sw],[data-tm],[data-cat],[data-tw],[data-reset]");
+      if (!t) return;
+      if (t.dataset.sw) st[t.dataset.sw] = !st[t.dataset.sw];
+      else if (t.dataset.tm) st.timer[t.dataset.tm] = Math.min(300, Math.max(15, st.timer[t.dataset.tm] + Number(t.dataset.d)));
+      else if (t.dataset.cat) {
+        const c = t.dataset.cat;
+        st.categories = st.categories.includes(c) ? st.categories.filter((x) => x !== c) : [...st.categories, c];
+        if (!st.categories.length) { toast("צריך לפחות קטגוריה אחת"); return; }
+      } else if (t.dataset.tw) {
+        st.twists[t.dataset.tw] = !st.twists[t.dataset.tw];
+        if (!Object.values(st.twists).some(Boolean)) { toast("צריך לפחות הפתעה אחת"); return; }
+      } else if (t.dataset.reset) {
+        const r = t.dataset.reset;
+        const q = { players: "למחוק את כל השחקנים?", words: "להחזיר את כל המילים לחפיסה?", all: "איפוס מלא: שחקנים, מילים וגלריה. בטוחים?" }[r];
+        if (!confirm(q)) return;
+        commit(r === "players" ? resetPlayers(s) : r === "words" ? resetWords(s) : resetAll(s));
+        toast("✔ אופס");
+        draw();
+        return;
+      }
+      commit(n);
+      draw();
+    };
+  }
+
+  // ---------- render ----------
+  function render() {
+    $("sPCount").textContent = `${s.players.length} / ${MAX_PLAYERS}`;
+    $("sPlayers").innerHTML = s.players.length
+      ? s.players.map((p) => `<div class="prow" data-pid="${p.id}"><span class="n" dir="auto">${esc(p.name)}</span>
+          <button class="age" title="שנה גיל">${ageLabel(p.age)}</button><button class="x" title="הסר">✕</button></div>`).join("")
+      : `<div class="empty">עוד אין שחקנים. כתבו שם ולחצו +</div>`;
+
+    const byId = new Map(s.players.map((p) => [p.id, p]));
+    $("sTeams").className = "teams" + (s.teams.length > 2 ? " many" : "");
+    $("sTeams").innerHTML = s.teams.map((t) => `
+      <div class="team" data-tid="${t.id}" style="border-color:${t.color};background:${t.color}1f">
+        <h3><span class="dot" style="background:${t.color}"></span>${esc(t.name)}<span class="count">${t.players.length}</span></h3>
+        ${t.players.map((id) => `<button class="chip" data-pid="${id}" dir="auto">${esc(byId.get(id).name)}</button>`).join("")}
+      </div>`).join("");
+    $("sTCount").textContent = s.teams.length;
+    $("sTMinus").disabled = s.teams.length <= MIN_TEAMS;
+    $("sTPlus").disabled = s.teams.length >= MAX_TEAMS;
+
+    const multi = s.mode === "multi";
+    $("sGame").innerHTML = `
+      <h2>משחק</h2>
+      <div class="row">סוג תור <div class="seg"><button data-act="single" class="${multi ? "" : "on"}">מילה אחת</button><button data-act="multi" class="${multi ? "on" : ""}">כמה מילים</button></div></div>
+      <div class="row ${multi ? "" : "off"}">מילים בתור <div class="stepper"><button data-act="wMinus" ${multi ? "" : "disabled"}>−</button><span>${s.wordsPerTurn}</span><button data-act="wPlus" ${multi ? "" : "disabled"}>+</button></div></div>
+      <div class="row">סבבים <div class="stepper"><button data-act="cMinus">−</button><span>${s.cycles}</span><button data-act="cPlus">+</button></div></div>
+      <div class="row crazy">🤪 מצב מטורף <button class="switch" role="switch" data-act="crazy" aria-checked="${s.crazy}"></button></div>
+      <div class="err" id="sStartErr" style="margin-top:8px"></div>
+      <button class="start" data-act="start">▶ מתחילים!</button>
+      <button class="how" data-act="how">❔ איך משחקים (מוצג בטלוויזיה)</button>`;
+  }
+
+  render();
+  return { get setup() { return s; } };
+}

@@ -21,6 +21,7 @@ const watch = (p, tag) => {
 const tab = await ctx.newPage(); watch(tab, "tablet");
 await tab.goto(BASE + "?local");
 await tab.waitForFunction(() => window.__dp && window.__dp.board);
+await tab.evaluate(() => window.__dp.showScreen("draw"));
 const link = await tab.getAttribute("#viewerLink", "href");
 const tv = await ctx.newPage(); watch(tv, "tv");
 await tv.setViewportSize({ width: 1280, height: 720 });

@@ -21,6 +21,7 @@ const watch = (p, tag) => {
 const tab = await ctx.newPage(); watch(tab, "tablet");
 await tab.goto(BASE + "?local");
 await tab.waitForFunction(() => window.__dp && window.__dp.relay);
+await tab.evaluate(() => window.__dp.showScreen("draw"));
 ok("tablet uses local mode", (await tab.textContent("#mode")).includes("מקומי"));
 ok("page is RTL", (await tab.evaluate(() => document.documentElement.dir)) === "rtl");
 const sid = await tab.evaluate(() => window.__dp.sessionId);
@@ -37,6 +38,7 @@ await tv.waitForFunction(() => window.__dp && window.__dp.relay);
 // Same session after reload → same id (device reopens its game).
 await tab.reload();
 await tab.waitForFunction(() => window.__dp && window.__dp.relay);
+await tab.evaluate(() => window.__dp.showScreen("draw"));
 ok("same session after reload", (await tab.evaluate(() => window.__dp.sessionId)) === sid);
 
 // Draw a zig-zag on the tablet canvas.

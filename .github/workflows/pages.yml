@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/logic.test.mjs tests/draw.test.mjs
+      - run: node --test tests/logic.test.mjs tests/draw.test.mjs tests/setup.test.mjs
 
   deploy:
     needs: test

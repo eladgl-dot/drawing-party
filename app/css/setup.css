@@ -1,0 +1,79 @@
+/* Setup screen (tablet, dark). Follows docs/mockups/2026-12-02-tablet-setup.html */
+#setup{position:fixed;inset:0;display:flex;flex-direction:column;background:#141526;color:var(--ink);z-index:10}
+#setup header{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:2px solid var(--line)}
+#setup .logo{font-weight:800;font-size:24px} #setup .logo span{color:var(--accent)}
+#setup .sp{flex:1}
+.hbtn{height:44px;min-width:44px;border-radius:14px;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;font-size:18px;padding:0 12px}
+.hbtn:disabled{opacity:.45}
+#setup main{flex:1;display:grid;grid-template-columns:1.05fr 1.35fr 1fr;gap:14px;padding:14px 18px;min-height:0}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;display:flex;flex-direction:column;min-height:0}
+.card h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.count{color:var(--muted);font-weight:400;font-size:13px}
+.addrow{display:flex;gap:6px;margin-bottom:4px}
+.addrow input{flex:1;min-width:0;border:2px solid var(--line);border-radius:12px;padding:9px 10px;font:inherit;font-size:15px;background:#262944;color:var(--ink)}
+.addrow input:focus{outline:2px solid var(--accent);border-color:transparent}
+.addrow select{border-radius:12px;padding:0 6px}
+.addrow .plus{border:0;background:var(--accent);color:#fff;border-radius:12px;width:44px;font-size:22px;font-weight:700}
+.err{min-height:18px;color:#ff9aa0;font-size:13px;margin-bottom:4px}
+.plist{overflow:auto;display:flex;flex-direction:column;gap:5px;flex:1;min-height:0}
+.prow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:#262944;font-size:15px}
+.prow .n{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.age{font-size:12px;padding:4px 10px;border-radius:999px;background:#2f2a5c;color:#c9bcff;border:0}
+.x{background:none;border:0;color:#7d80a6;font-size:16px;padding:4px 6px}
+.empty{color:var(--muted);font-size:14px;text-align:center;margin-top:20px}
+.teams{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;flex:1;min-height:0;overflow:auto;align-content:start}
+.teams.many{grid-template-columns:repeat(3,1fr)}
+.team{border-radius:16px;padding:10px;border:2px dashed;min-height:120px;transition:transform .1s}
+.team.over{transform:scale(1.03);border-style:solid}
+.team h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:6px}
+.team h3 .count{margin-inline-start:auto}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.chip{display:inline-block;margin:0 0 6px 4px;padding:6px 11px;border-radius:999px;background:#2b2e4d;color:#fff;font-size:14px;
+  touch-action:none;cursor:grab;border:0}
+.chip.drag{opacity:.35}
+.ghost{position:fixed;z-index:50;pointer-events:none;padding:7px 13px;border-radius:999px;background:var(--accent);color:#fff;font-size:15px;
+  box-shadow:0 8px 20px #0007;transform:translate(-50%,-120%)}
+.trow{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+.stepper{display:flex;align-items:center;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.stepper button{background:none;border:0;padding:6px 12px;font-size:18px;font-weight:700}
+.stepper button:disabled{opacity:.3}
+.stepper span{padding:6px 10px;background:#262944;min-width:38px;text-align:center}
+.btn2{border:2px solid var(--accent);color:var(--accent);background:transparent;border-radius:12px;padding:8px 12px;font-weight:700}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;gap:8px}
+.row.off{opacity:.45}
+.seg{display:flex;background:#262944;border-radius:12px;padding:3px}
+.seg button{padding:6px 10px;border-radius:9px;font-size:14px;background:none;border:0}
+.seg button.on{background:#3a3d63;font-weight:700}
+.switch{width:50px;height:28px;border-radius:999px;background:#3a3d63;position:relative;border:0;flex:none;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:right .15s}
+.switch[aria-checked="true"]{background:var(--accent)}
+.switch[aria-checked="true"]::after{right:25px}
+.crazy{background:linear-gradient(90deg,#ff5a5f33,#7b5cff33,#2d9cff33);border-radius:12px;padding:10px;border:0;margin-top:8px}
+.start{margin-top:auto;border:0;border-radius:18px;padding:16px;font-size:22px;font-weight:800;color:#fff;
+  background:linear-gradient(135deg,#ff7a45,#ff4d7d);box-shadow:0 6px 0 #8f1f42}
+.start:active{transform:translateY(3px);box-shadow:0 3px 0 #8f1f42}
+.how{margin-top:8px;border:0;background:none;color:var(--accent);font-weight:700;font-size:14px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#eceaff;color:#1f2140;padding:10px 18px;border-radius:999px;
+  font-weight:700;z-index:60;box-shadow:0 8px 24px #0006}
+
+/* settings sheet */
+.sheet{position:fixed;inset:0;background:#0008;z-index:40;display:flex;align-items:center;justify-content:center}
+.sheet .box{width:min(760px,94vw);max-height:92vh;overflow:auto;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px 20px}
+.sheet h2{margin:0;font-size:20px;display:flex;align-items:center}
+.sheet h3{margin:18px 0 6px;font-size:14px;color:var(--muted);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.tog{padding:7px 12px;border-radius:999px;background:#262944;border:2px solid transparent;font-size:14px;color:var(--muted)}
+.tog.on{border-color:var(--accent);color:#fff;background:#2f2a5c}
+.agegrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.agegrid > div{background:#262944;border-radius:12px;padding:8px;text-align:center;font-size:13px;display:flex;flex-direction:column;gap:6px;align-items:center}
+.agegrid .stepper button{padding:2px 8px}
+.agegrid .stepper span{padding:2px 4px;min-width:46px}
+.resets{display:flex;gap:8px;flex-wrap:wrap}
+.danger{border:2px solid #7a2c3c;color:#ff9aa0;background:transparent;border-radius:12px;padding:9px 14px;font-weight:700}
+.danger.big{background:#3a1d28}
+
+@media (max-width: 900px){
+  #setup main{grid-template-columns:1fr;overflow:auto}
+  .card{min-height:auto}
+  .plist{max-height:260px}
+}

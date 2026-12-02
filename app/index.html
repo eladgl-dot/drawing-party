@@ -64,8 +64,11 @@
   a{color:var(--accent)}
   .muted{color:var(--muted);font-size:12px}
 </style>
+<link rel="stylesheet" href="css/setup.css">
 </head>
 <body>
+<section id="setup"></section>
+<div id="drawScreen" hidden>
 <div id="stage"><canvas id="pad"></canvas></div>
 <div class="hint" id="hint">ציירו כאן – הציור יופיע בטלוויזיה</div>
 
@@ -130,8 +133,11 @@
   <button class="act" id="undo" disabled>↶ בטל</button>
   <button class="act" id="clear">🗑️ נקה</button>
 </div>
-<div class="side l"><button class="act" id="zoomBadge" hidden title="חזרה לגודל רגיל">🔍 ×1.0</button></div>
-
+<div class="side l">
+  <button class="act" id="home" title="חזרה להגדרות">🏠</button>
+  <button class="act" id="zoomBadge" hidden title="חזרה לגודל רגיל">🔍 ×1.0</button>
+</div>
+</div><!-- /drawScreen -->
 <script type="module">
 import { firebaseConfig, CAST_APP_ID, CAST_NAMESPACE } from "./config.js";
 import { getOrCreateSessionId, makeSessionId, fitCanvas, flatten, viewerUrl, mmss } from "./js/core.js";
@@ -140,6 +146,7 @@ import { createBoard } from "./js/board.js";
 import { initCast } from "./js/cast.js";
 import { floodFill, dilate, encodeRuns } from "./js/fill.js";
 import { hitItem, MODEL_W, MODEL_H } from "./js/geom.js";
+import { initSetupScreen } from "./js/setup-screen.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -171,6 +178,19 @@ function layout() {
 }
 layout();
 addEventListener("resize", layout);
+
+// ================= screens: setup ↔ drawing (Phase 3 adds the turn flow in between) =================
+const setupScreen = initSetupScreen($("setup"), {
+  onStart() { showScreen("draw"); },
+});
+function showScreen(which) {
+  $("setup").hidden = which !== "setup";
+  $("drawScreen").hidden = which !== "draw";
+  if (which === "draw") layout();               // the canvas had no size while hidden
+  closePops();
+}
+$("home").onclick = () => showScreen("setup");
+const zoomOn = () => setupScreen.setup.settings.zoom;
 
 const mine = [];                                   // ids of my ops, for undo
 const newId = () => sessionId + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -296,14 +316,14 @@ pad.addEventListener("pointerdown", (e) => {
   try { pad.setPointerCapture(e.pointerId); } catch {}
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (swallow) return;
-  if (pointers.size === 2) {                       // second finger: zoom/pan, drop the first finger's drawing
+  if (pointers.size === 2 && zoomOn()) {           // second finger: zoom/pan, drop the first finger's drawing
     cancelGesture();
     const [a, b] = [...pointers.values()];
     pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ...board.view };
     pinched = true;
     return;
   }
-  if (pointers.size > 2 || pinched) return;
+  if (pointers.size > 1 || pinched) return;       // only the first finger draws
   const [x, y] = board.toNorm(e.clientX, e.clientY);
   if (st.tool === "brush" || st.tool === "erase") {
     gesture = { kind: "stroke", id: newId() };
@@ -404,6 +424,7 @@ castCtl = initCast({
     $("castStatus").className = "pill " + (state === "casting" ? "ok" : state === "error" || state === "unavailable" ? "bad" : "");
     $("tvPill").textContent = state === "casting" ? "📺 " + detail : state === "connecting" ? "📺 מתחבר…" : "📺 לא משודר";
     $("tvPill").className = "tvpill " + (state === "casting" ? "ok" : "");
+    for (const el of document.querySelectorAll(".tv-sync")) { el.textContent = $("tvPill").textContent; el.className = $("tvPill").className + " tv-sync"; }
     $("resend").hidden = state !== "casting";
     if (state === "ready" || state === "no-devices") { castSince = 0; reconnects = 0; }
     scheduleRecast();
@@ -434,7 +455,7 @@ async function wake() { try { await navigator.wakeLock?.request("screen"); } cat
 wake();
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && wake());
 
-window.__dp = { relay, sessionId, board, st, setTool, setColor };   // for tests
+window.__dp = { relay, sessionId, board, st, setTool, setColor, showScreen, setupScreen };   // for tests
 </script>
 </body>
 </html>
