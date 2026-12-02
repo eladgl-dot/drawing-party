@@ -87,7 +87,7 @@ const tvUrl = () => viewerUrl(base, sessionId, {
 });
 
 // Test settings, remembered on this tablet.
-for (const [id, def] of [["tvMode", "direct"], ["recast", "2"]]) {
+for (const [id, def] of [["tvMode", "awake"], ["recast", "0"]]) {
   $(id).value = localStorage.getItem("dp." + id) || def;
   $(id).onchange = () => {
     localStorage.setItem("dp." + id, $(id).value);

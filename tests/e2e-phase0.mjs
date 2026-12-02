@@ -71,8 +71,8 @@ await tv.waitForTimeout(300);
 ok("clear empties the TV", (await inked(tv, "#board")) === 0);
 
 // Timed-reconnect look: TV opened as reconnect #2, first cast 125 s ago.
-ok("tablet test settings default to direct + 2 min",
-  (await tab.inputValue("#tvMode")) === "direct" && (await tab.inputValue("#recast")) === "2");
+ok("tablet test settings default to awake + no reconnect",
+  (await tab.inputValue("#tvMode")) === "awake" && (await tab.inputValue("#recast")) === "0");
 const tv2 = await ctx.newPage(); watch(tv2, "tv2");
 await tv2.setViewportSize({ width: 1280, height: 720 });
 await tv2.goto(link + `&since=${Date.now() - 125000}&r=2&awake`);
