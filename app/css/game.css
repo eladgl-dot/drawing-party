@@ -1,0 +1,41 @@
+/* Game screens on the tablet (dark). Follows docs/mockups/2026-12-02-tablet-drawing.html */
+.gtop{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:5;align-items:stretch}
+.gword{background:#9b84ff;color:#fff;border-radius:16px;padding:6px 22px;font-size:28px;font-weight:800;text-align:center;
+  max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 4px 14px #0005}
+.gword small{display:block;font-size:12px;font-weight:400;opacity:.8}
+.gtimer{background:var(--card);border:3px solid var(--line);color:var(--ink);border-radius:16px;padding:6px 14px;font-size:28px;
+  font-weight:800;min-width:92px;text-align:center;display:grid;place-items:center}
+.gtimer.low{border-color:var(--bad);color:#ff7a7e;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{background:#3a1d28}}
+.gw{background:var(--card);border:2px solid var(--line);border-radius:16px;display:flex;align-items:center;gap:4px;padding:0 4px;font-size:14px}
+.gw button{background:var(--card2);border:0;border-radius:12px;width:44px;height:44px;font-size:16px}
+.gw span{padding:0 6px;white-space:nowrap}
+.act.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-size:19px;padding:0 24px}
+
+.gscr{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;color:#fff;text-align:center;padding:24px}
+.gscr.dark{background:#141526;color:var(--ink)}
+.gscr .who{font-size:60px;font-weight:800;line-height:1.1}
+.gscr .sub{font-size:20px;opacity:.9}
+.gscr .go{margin-top:18px;background:#fff;color:#1f2140;border:0;border-radius:20px;padding:16px 46px;font-size:24px;font-weight:800;box-shadow:0 6px 0 #0003}
+.gscr.dark .go{background:var(--accent);color:#fff}
+.gscr .go:active{transform:translateY(3px);box-shadow:0 3px 0 #0003}
+.gscr .btn2{background:var(--card2);color:var(--ink);border:2px solid var(--line);border-radius:16px;padding:12px 26px;font-size:18px;font-weight:700}
+.gscr .num{font-size:200px;font-weight:800;line-height:1}
+#gPass .go{color:#1f2140}
+.gscr .menu{display:flex;flex-direction:column;gap:12px;width:min(420px,90vw);margin-top:10px}
+.gscr .menu label{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:2px solid var(--line);
+  border-radius:14px;padding:10px 14px;font-size:16px}
+.gscr .menu input{width:24px;height:24px;accent-color:var(--accent)}
+.gscr .menu .go{margin-top:0}
+.card2{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px 22px;width:min(640px,92vw)}
+.card2 h2{margin:0 0 10px;font-size:30px}
+.res{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.res span{border-radius:12px;padding:6px 14px;font-size:20px;font-weight:700}
+.res .yes{background:#123726;color:#6ee7a8} .res .no{background:#3a1d28;color:#ff9aa0}
+.bar{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:700;margin:6px 0;text-align:start}
+.bar>span{width:96px;flex:none}
+.bar .fill{height:40px;border-radius:12px;display:flex;align-items:center;padding:0 12px;color:#fff;font-size:22px;font-weight:800;min-width:44px}
+#gWinBars{width:min(560px,90vw)}
+.gscr .trophy{font-size:90px}
+.gscr .gbtns{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}

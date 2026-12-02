@@ -7,28 +7,95 @@
 <link rel="preconnect" href="https://fonts.gstatic.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
+  :root{--bg:#fbf8f2;--ink:#1f2140;--muted:#6b6f8f;--line:#e6e0d6;--card:#fff;--tc:#ff5a5f}
+  body.dark{--bg:#15162a;--ink:#eceaff;--muted:#a3a6c8;--line:#2f3252;--card:#1e2036}
   *{box-sizing:border-box} [hidden]{display:none !important}
-  html,body{margin:0;height:100%;background:#fbf8f2;color:#1f2140;font-family:Rubik,system-ui,sans-serif;overflow:hidden;cursor:none}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Rubik,system-ui,sans-serif;overflow:hidden;cursor:none}
   #board{position:absolute;background:#fff;box-shadow:0 2px 20px #0001}
-  .hud{position:absolute;top:2vh;right:2vw;left:2vw;display:flex;gap:1vw;align-items:center;pointer-events:none}
-  .pill{background:#fff;border:2px solid #e6e0d6;border-radius:999px;padding:.6vh 1.2vw;font-size:2.2vh;font-weight:500}
+  .pill{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:.6vh 1.2vw;font-size:2.2vh;font-weight:500}
   .pill.ok{border-color:#9edcb9;color:#127a46}
   .pill.bad{border-color:#f3b0b3;color:#c22c33}
   .sp{flex:1}
-  .wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center}
-  .toast{position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);background:#1f2140;color:#fff;border-radius:999px;
+  /* test info, small at the bottom centre */
+  .dbg{position:absolute;bottom:1vh;left:50%;transform:translateX(-50%);display:flex;gap:.6vw;opacity:.55;z-index:30;pointer-events:none;white-space:nowrap}
+  .dbg .pill{font-size:1.5vh;padding:.3vh .8vw}
+  .toast{position:absolute;bottom:6vh;left:50%;transform:translateX(-50%);background:#1f2140;color:#fff;border-radius:999px;z-index:40;
     padding:1.2vh 2.4vw;font-size:3vh;font-weight:700;box-shadow:0 6px 24px #0003;animation:pop 4s ease forwards}
   @keyframes pop{0%{opacity:0;transform:translate(-50%,2vh)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
-  .wait b{font-size:7vh;font-weight:800} .wait span{font-size:3vh;color:#6b6f8f}
+
+  /* live drawing HUD (mockup: tv-screens "ציור חי") */
+  .hud{position:absolute;top:2vh;right:2vw;left:2vw;display:flex;gap:1vw;align-items:flex-start;pointer-events:none;z-index:5}
+  .team{background:var(--tc);color:#fff;border-radius:2vh;padding:1vh 2vw;font-size:3.2vh;font-weight:700;box-shadow:0 4px 14px #0003}
+  .team small{font-weight:400;opacity:.85;font-size:2.2vh}
+  .chip{background:var(--card);border:3px solid var(--line);border-radius:2vh;padding:.8vh 1.6vw;font-size:2.6vh;font-weight:700}
+  .clock{background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:2vh;padding:.4vh 2vw;font-size:6vh;font-weight:800;box-shadow:0 4px 14px #0002}
+  .clock.low{background:#ff5a5f;color:#fff;border-color:#ff5a5f}
+  .scores{position:absolute;bottom:2vh;left:2vw;display:flex;gap:.8vw;z-index:5}
+  .s{border-radius:1.6vh;padding:.8vh 1.4vw;font-size:2.8vh;font-weight:800;background:var(--card);border:2px solid var(--line)}
+  .s i{display:inline-block;width:1.6vh;height:1.6vh;border-radius:50%;margin-inline-end:.6vw}
+  .cat{position:absolute;bottom:2vh;right:2vw;background:var(--card);border-radius:1.6vh;padding:.8vh 1.4vw;font-size:2.6vh;border:2px solid var(--line);z-index:5}
+  .emoji{position:absolute;left:50%;top:50%;font-size:22vh;filter:drop-shadow(0 8px 20px #0005);z-index:8;pointer-events:none;
+    animation:flash 1.4s ease forwards}
+  @keyframes flash{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}
+    70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+
+  /* full screens */
+  .scr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;z-index:10;background:var(--bg)}
+  .scr b.big{font-size:8vh;font-weight:800}
+  .scr span{font-size:3.2vh;color:var(--muted)}
+  #scrCount,#scrPass{background:var(--tc);color:#fff}
+  #scrCount span,#scrPass span{color:#fff;opacity:.9}
+  #scrCount b{font-size:30vh;line-height:1}
+  .split{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1.25fr;z-index:10;background:var(--bg)}
+  .split .info{padding:5vh 3vw;display:flex;flex-direction:column;gap:2.4vh}
+  .split h2{margin:0;font-size:5vh}
+  .split .res{font-size:2.8vh;color:var(--muted)}
+  .bar{display:flex;align-items:center;gap:1.2vw;font-size:3vh;font-weight:700;margin:1vh 0}
+  .bar>span{width:16vh;flex:none;text-align:start}
+  .bar .fill{height:6vh;border-radius:1.6vh;display:flex;align-items:center;padding:0 1.2vw;font-size:3.4vh;font-weight:800;color:#fff;min-width:6vh}
+  .next{margin-top:auto;font-size:2.8vh;color:var(--muted)}
+  .replay{background:#fff;position:relative;border-inline-end:3px solid var(--line);display:flex;align-items:center;justify-content:center}
+  #replayCv{width:100%;aspect-ratio:16/9;display:block}
+  .replay .lbl{position:absolute;top:2vh;right:1.5vw;background:#1f2140;color:#fff;border-radius:1.4vh;padding:.8vh 1.2vw;font-size:2.4vh}
+  .thumbs{position:absolute;bottom:2vh;right:1.5vw;left:1.5vw;display:flex;gap:.8vw}
+  .thumbs span{flex:1;background:#f3f0ea;color:#1f2140;border-radius:1.2vh;padding:.8vh;font-size:2.4vh;border:3px solid #e5e0d8;text-align:center}
+  .thumbs .on{border-color:var(--tc)}
+  .thumbs .miss{opacity:.5;text-decoration:line-through}
+  #scrWin{background:radial-gradient(circle at 50% 40%,#fff3d6,var(--bg) 70%)}
+  body.dark #scrWin{background:radial-gradient(circle at 50% 40%,#3b2c8a,var(--bg) 70%)}
+  #scrWin .trophy{font-size:16vh}
+  #scrWin h2{font-size:9vh;margin:0}
+  #winBars{width:60vw}
 </style>
 </head>
 <body>
 <canvas id="board"></canvas>
-<div class="wait" id="wait"><b>🎨 מסיבת ציורים</b><span id="waitText">מתחבר…</span></div>
-<div class="hud">
+<div class="hud" id="hud" hidden>
+  <div class="team" id="hTeam"></div>
+  <div class="chip" id="hDone" hidden></div>
+  <div class="sp"></div>
+  <div class="clock" id="hClock" hidden></div>
+</div>
+<div class="scores" id="hScores" hidden></div>
+<div class="cat" id="hCat" hidden></div>
+
+<div class="scr" id="wait"><b class="big">🎨 מסיבת ציורים</b><span id="waitText">מתחבר…</span></div>
+<div class="scr" id="scrPass" hidden><span>תורו של</span><b class="big" id="passWho"></b><span id="passSub"></span></div>
+<div class="scr" id="scrCount" hidden><span id="countWho"></span><b id="countNum">3</b></div>
+<div class="scr" id="scrPause" hidden><b class="big">⏸ הפסקה</b><span id="pauseScores"></span></div>
+<div class="split" id="scrBetween" hidden>
+  <div class="info">
+    <h2 id="bTitle"></h2><div class="res" id="bWho"></div>
+    <div id="bBars"></div>
+    <div class="next" id="bNext"></div>
+  </div>
+  <div class="replay"><canvas id="replayCv"></canvas><div class="lbl" id="bLbl"></div><div class="thumbs" id="bThumbs"></div></div>
+</div>
+<div class="scr" id="scrWin" hidden><div class="trophy">🏆</div><h2 id="winWho"></h2><div id="winBars"></div></div>
+
+<div class="dbg" id="dbg">
   <span class="pill" id="conn">מתחבר…</span>
   <span class="pill" id="lag">השהיה: –</span>
-  <div class="sp"></div>
   <span class="pill" id="recv">מקלט: …</span>
   <span class="pill" id="awake" hidden></span>
   <span class="pill" id="uptime" title="כמה זמן המסך פתוח (בדיקת שומר מסך)">פתוח 0:00</span>
@@ -144,24 +211,151 @@ relay.onConnection((up) => {
   $("conn").textContent = (relay.mode === "firebase" ? (up ? "☁️ מחובר" : "⚠️ אין חיבור") : "💻 מקומי") + " · משחק " + sid;
   $("conn").className = "pill " + (up ? "ok" : "bad");
 });
-$("waitText").textContent = "מחכים לציור מהטאבלט…";
+$("waitText").textContent = "מחכים לטאבלט…";
+
+// ================= game state from the tablet =================
+const iso = (x) => "⁦" + x + "⁩";      // keep numbers and times in order inside Hebrew
+const fsi = (x) => "⁨" + x + "⁩";      // names keep their own direction
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const LIVE = new Set(["draw", "pause", "free"]);
+let S = null, curCv = null, stopWatch = null, lastFlash = null, watchedAt = 0;
+const lags = [];
 
 // Lag: time from the tablet sending a chunk to it being drawn here (server-synced clocks).
-const lags = [];
-relay.onMessage((msg) => {
-  $("wait").hidden = true;
+function onOp(msg) {
   try { renderer.apply(msg); } catch (e) { console.warn("bad message skipped", msg, e); return; }
-  if (msg.type === "pts" && msg.t) {
+  if (msg.type === "pts" && msg.t && msg.t >= watchedAt) {     // only strokes drawn since we opened this canvas
     const lag = relay.now() - msg.t;
     if (lag >= 0 && lag < 10000) {     // skip old chunks replayed on connect
       lags.push(lag); if (lags.length > 50) lags.shift();
       const avg = Math.round(lags.reduce((a, b) => a + b, 0) / lags.length);
-      $("lag").textContent = `השהיה: ⁦${Math.round(lag)} ms⁩ (ממוצע ⁦${avg} ms⁩)`;
+      $("lag").textContent = `השהיה: ${iso(Math.round(lag) + " ms")} (ממוצע ${iso(avg + " ms")})`;
       $("lag").className = "pill " + (avg < 300 ? "ok" : "bad");
     }
   }
+}
+function watch(cv) {
+  if (cv === curCv) return;
+  if (stopWatch) stopWatch();
+  stopWatch = null;
+  curCv = cv;
+  watchedAt = relay.now();
+  renderer.load([]);
+  if (cv) stopWatch = relay.watchCanvas(cv, onOp);
+}
+
+const SCREENS = ["wait", "scrPass", "scrCount", "scrPause", "scrBetween", "scrWin"];
+function only(id) { for (const x of SCREENS) $(x).hidden = x !== id; }
+const scoreChips = (list) => list.map((x) => `<div class="s"><i style="background:${x.color}"></i>${esc(x.name)} ${iso(x.score)}</div>`).join("");
+const bars = (list) => {
+  const max = Math.max(1, ...list.map((x) => x.score));
+  return list.map((x) => `<div class="bar"><span>${esc(x.name)}</span><div class="fill" style="width:${Math.max(8, x.score / max * 100)}%;background:${x.color}">${iso(x.score)}</div></div>`).join("");
+};
+
+relay.onState((st) => {
+  S = st;
+  document.body.classList.toggle("dark", !!st.dark);
+  if (st.team) document.body.style.setProperty("--tc", st.team.color);
+  watch(LIVE.has(st.scr) ? st.cv : null);
+  const live = st.scr === "draw" || st.scr === "pause";
+  $("hud").hidden = $("hScores").hidden = !live;
+  $("hCat").hidden = true;
+  $("dbg").hidden = !(LIVE.has(st.scr) || st.scr === "setup");   // test info only where it does not cover the game
+  if (st.scr !== "between") stopReplay();
+  if (st.scr === "setup") { only("wait"); $("waitText").textContent = "מכינים את המשחק בטאבלט…"; }
+  else if (st.scr === "free") only(null);
+  else if (st.scr === "pass") {
+    $("passWho").textContent = st.player;
+    $("passSub").textContent = `קבוצת ${fsi(st.team.name)} · סבב ${iso(st.round)} מתוך ${iso(st.rounds)}`;
+    only("scrPass");
+  } else if (st.scr === "count") {
+    $("countWho").textContent = fsi(st.player) + ", מתכוננים…";
+    only("scrCount");
+    countTick();
+  } else if (live) {
+    $("hTeam").innerHTML = `<bdi>${esc(st.player)}</bdi> מצייר <small>· <bdi>${esc(st.team.name)}</bdi></small>`;
+    $("hDone").hidden = !(st.wn > 1);
+    $("hDone").textContent = `✔ ${iso(st.done + " / " + st.wn)}`;
+    $("hScores").innerHTML = scoreChips(st.scores);
+    $("hCat").hidden = !st.cat || st.scr === "pause";
+    $("hCat").textContent = "קטגוריה: " + (st.cat || "");
+    $("pauseScores").textContent = st.scores.map((x) => `${fsi(x.name)} ${iso(x.score)}`).join(" · ");
+    only(st.scr === "pause" ? "scrPause" : null);
+    if (!st.flash) lastFlash = null;               // the tablet starts counting again each turn
+    else if (st.flash.n !== lastFlash) {
+      lastFlash = st.flash.n;
+      if (relay.now() - st.flash.at < 3000) showFlash(st.flash.k);
+    }
+  } else if (st.scr === "between") showBetween(st);
+  else if (st.scr === "win") {
+    const names = st.winners.map((x) => x.name);
+    $("winWho").textContent = names.length > 1 ? "תיקו! " + names.join(" ו") : names[0] + " ניצחו!";
+    $("winWho").style.color = names.length > 1 ? "" : st.winners[0].color;
+    $("winBars").innerHTML = bars(st.scores);
+    only("scrWin");
+  }
+  clockTick();
 });
-window.__dp = { relay, lags, board: renderer };
+
+function showFlash(k) {
+  const el = Object.assign(document.createElement("div"), { className: "emoji", textContent: k === "hot" ? "🔥" : "🧊" });
+  document.body.append(el);
+  setTimeout(() => el.remove(), 1500);
+}
+
+function countTick() {
+  if (!S || S.scr !== "count") return;
+  $("countNum").textContent = Math.max(1, Math.ceil((S.goAt - relay.now()) / 1000));
+}
+function clockTick() {
+  countTick();
+  if (!S || !(S.scr === "draw" || S.scr === "pause") || !S.timerOn) { $("hClock").hidden = true; return; }
+  const rem = S.scr === "pause" ? S.left : S.ends - relay.now();
+  $("hClock").hidden = false;
+  $("hClock").textContent = iso(mmss(rem));
+  $("hClock").classList.toggle("low", rem <= 10000);
+}
+setInterval(clockTick, 200);
+
+// ---------- between turns: scores + this turn's drawings, one after another (Phase 4: stroke replay) ----------
+let replayBoard = null, replaySubs = [], replayTimer = null, replayKey = "";
+function stopReplay() {
+  replaySubs.forEach((f) => f()); replaySubs = [];
+  clearInterval(replayTimer); replayTimer = null; replayKey = "";
+}
+function showBetween(st) {
+  const r = st.result, n = r.words.length;
+  $("bTitle").textContent = n > 1 ? `✔ ${iso(r.points)} מתוך ${iso(n)} נוחשו!` : r.points ? "✔ ניחשו!" : "✖ לא ניחשו הפעם";
+  $("bWho").textContent = `${fsi(st.player)} · ${fsi(st.team.name)}`;
+  $("bBars").innerHTML = bars(st.scores);
+  $("bNext").innerHTML = st.next ? `הבא בתור: <b><bdi>${esc(st.next.player)}</bdi></b> (<bdi>${esc(st.next.team.name)}</bdi>)` : "זה היה התור האחרון!";
+  $("bLbl").textContent = "▶ הציור של " + st.player;
+  only("scrBetween");
+  const key = r.words.map((w) => w.cv).join(",");
+  if (key === replayKey) return;
+  stopReplay();
+  replayKey = key;
+  if (!replayBoard) replayBoard = createBoard($("replayCv"));
+  replayBoard.resize();
+  const ops = r.words.map(() => []);
+  let shown = 0;
+  const show = (i) => {
+    shown = i;
+    replayBoard.load(ops[i]);
+    $("bThumbs").innerHTML = r.words.map((w, j) =>
+      `<span class="${j === i ? "on" : ""} ${w.ok ? "" : "miss"}">${esc(w.w)}${w.ok ? " ✔" : ""}</span>`).join("");
+  };
+  show(0);
+  r.words.forEach((w, i) => replaySubs.push(relay.watchCanvas(w.cv, (m) => {
+    ops[i].push(m);
+    if (i === shown) { try { replayBoard.apply(m); } catch {} }
+  })));
+  if (n > 1) replayTimer = setInterval(() => show((shown + 1) % n), 3500);
+}
+addEventListener("resize", () => replayBoard && replayBoard.resize());
+
+window.__dp = { relay, lags, board: renderer, get state() { return S; }, get cv() { return curCv; }, get replay() { return replayBoard; } };
 </script>
 </body>
 </html>

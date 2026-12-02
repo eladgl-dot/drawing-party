@@ -110,7 +110,10 @@ if ((await S()).teams.some((t) => !t.players.length)) {
   await page.click("#sTMinus");                        // back to 2 teams: everyone is placed again
 }
 await page.click("[data-act=start]");
-ok("start opens the drawing screen", (await page.isVisible("#pad")) && (await page.isHidden("#setup")));
+ok("start shows the pass screen", (await page.isVisible("#gPass")) && (await page.isHidden("#setup")));
+await page.click("#gReady");
+await page.waitForSelector("#gCount", { state: "hidden", timeout: 6000 });
+ok("after 3-2-1 the drawing screen shows", (await page.isVisible("#pad")) && (await page.isVisible("#gWord")));
 const box = await page.locator("#pad").boundingBox();
 ok("canvas has its size after showing", box.width > 1000, `${Math.round(box.width)}`);
 await page.evaluate(([cx, cy]) => {
@@ -121,8 +124,10 @@ await page.evaluate(([cx, cy]) => {
   fire("pointerup", 21, cx - 100, cy); fire("pointerup", 22, cx + 100, cy);
 }, [box.x + box.width / 2, box.y + box.height / 2]);
 ok("zoom off: two fingers do not zoom", (await page.evaluate(() => window.__dp.board.view.s)) === 1);
-await page.click("#home");
-ok("🏠 returns to setup", await page.isVisible("#setup"));
+await page.click("#gPause");
+await page.click("#gQuit");
+await page.click("#gToSetup");
+ok("pause → end game → back to setup", await page.isVisible("#setup"));
 
 // resets
 await page.click("#sOpenSettings");

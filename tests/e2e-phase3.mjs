@@ -1,0 +1,167 @@
+// Phase 3 browser check: a whole short run on tablet + TV (local mode, same browser).
+// 2 teams × 1 player, 1 cycle, 3 words per turn. Turn 1: skip/back/hot/pause, all guessed. Turn 2: time runs out.
+// Usage: node tests/e2e-phase3.mjs <port> [outDir]   (server: python -m http.server <port> --directory app)
+// playwright-core is not a project dependency: set PW_DIR to a folder whose node_modules has it.
+import { createRequire } from "node:module";
+const require = createRequire((process.env.PW_DIR || process.cwd()) + "/");
+const { chromium } = require("playwright-core");
+
+const BASE = `http://127.0.0.1:${process.argv[2] || 8766}/`;
+const OUT = process.argv[3] || ".";
+const results = [];
+const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`);
+
+const browser = await chromium.launch({ channel: "msedge", headless: true });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
+const errors = [];
+function watchErrors(p, tag) {
+  p.on("pageerror", (e) => errors.push(tag + " pageerror: " + e.message));
+  p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|cast_sender|net::ERR/.test(m.text())) errors.push(tag + " console: " + m.text()); });
+  p.on("dialog", (d) => d.accept());
+}
+const tab = await ctx.newPage();
+watchErrors(tab, "tablet");
+
+const setup = {
+  v: 1,
+  players: [{ id: "pa", name: "אבא", age: "adult" }, { id: "pb", name: "נועה", age: "k" }],
+  teams: [{ id: "t1", name: "האדומים", color: "#ff5a5f", players: ["pa"] }, { id: "t2", name: "הכחולים", color: "#2d9cff", players: ["pb"] }],
+  mode: "multi", wordsPerTurn: 3, cycles: 1,
+  settings: { timerOn: true, timer: { adult: 60, k: 10 }, showCategory: true, hotCold: true, tvDark: false },
+  usedWords: [],
+};
+await tab.goto(BASE + "?local");
+await tab.evaluate((s) => { localStorage.clear(); localStorage.setItem("dp.setup", JSON.stringify(s)); }, setup);
+await tab.reload();
+await tab.waitForFunction(() => window.__dp && window.__dp.play);
+
+const tv = await ctx.newPage();
+await tv.setViewportSize({ width: 1280, height: 720 });
+watchErrors(tv, "tv");
+await tv.goto(await tab.getAttribute("#viewerLink", "href"));
+await tv.waitForFunction(() => window.__dp && window.__dp.board);
+await tv.waitForTimeout(300);
+ok("TV waits while the tablet is on setup", await tv.isVisible("#wait"));
+
+const T = (fn, arg) => tab.evaluate(fn, arg);
+const V = (fn, arg) => tv.evaluate(fn, arg);
+const words = () => T(() => window.__dp.play.turn.words.map((x) => x.w));
+// The secret words must not be anywhere on the TV page or in the state it receives.
+async function tvLeaks(list) {
+  const text = await tv.evaluate(() => document.body.innerText + JSON.stringify(window.__dp.state));
+  return list.filter((w) => text.includes(w));
+}
+async function stroke(x0, y0, x1, y1) {
+  const b = await tab.locator("#pad").boundingBox();
+  await tab.mouse.move(b.x + b.width * x0, b.y + b.height * y0);
+  await tab.mouse.down();
+  for (let i = 1; i <= 8; i++) await tab.mouse.move(b.x + b.width * (x0 + (x1 - x0) * i / 8), b.y + b.height * (y0 + (y1 - y0) * i / 8));
+  await tab.mouse.up();
+  await tab.waitForTimeout(250);
+}
+const tvItems = () => V(() => window.__dp.board.model.visible().length);
+const plain = (t) => t.replace(/[⁦-⁩]/g, "");
+const shot = (p, name) => p.screenshot({ path: `${OUT}/${name}.png` });
+
+// ---------- turn 1 ----------
+await tab.click("[data-act=start]");
+await tv.waitForSelector("#scrPass", { state: "visible", timeout: 4000 });
+ok("tablet pass screen names the drawer", (await tab.textContent("#gPassWho")) === "אבא");
+ok("TV pass screen names the drawer", (await tv.textContent("#passWho")) === "אבא");
+await shot(tab, "p3-tablet-pass");
+
+await tab.click("#gReady");
+await tv.waitForSelector("#scrCount", { state: "visible", timeout: 3000 });
+ok("TV shows the countdown", true);
+const w1 = await words();
+ok("3 different words picked", new Set(w1).size === 3, w1.join(","));
+ok("no secret word on TV during countdown", (await tvLeaks(w1)).length === 0);
+await tab.waitForSelector("#gCount", { state: "hidden", timeout: 6000 });
+await tv.waitForSelector("#hud", { state: "visible", timeout: 3000 });
+ok("tablet shows word 1 at the top", (await tab.textContent("#gWord")).startsWith(w1[0]));
+ok("TV shows the drawer and team", (await tv.textContent("#hTeam")).includes("אבא") && (await tv.textContent("#hTeam")).includes("האדומים"));
+ok("TV shows the timer", await tv.isVisible("#hClock"));
+ok("TV shows the category hint (setting on)", (await tv.isVisible("#hCat")) && (await tv.textContent("#hCat")).includes("קטגוריה"));
+
+await stroke(0.2, 0.3, 0.5, 0.6);
+const cv1 = await T(() => window.__dp.cv);
+await tv.waitForTimeout(300);
+ok("TV follows the word's canvas", (await V(() => window.__dp.cv)) === cv1, cv1);
+ok("TV shows the drawing of word 1", (await tvItems()) === 1);
+ok("no secret word on TV while drawing", (await tvLeaks(w1)).length === 0, (await tvLeaks(w1)).join(","));
+await shot(tab, "p3-tablet-draw");
+await shot(tv, "p3-tv-draw");
+
+await tab.click("#gSkip");
+await tv.waitForTimeout(300);
+ok("skip: tablet moves to word 2 with an empty canvas", (await tab.textContent("#gWord")).startsWith(w1[1]) && (await T(() => window.__dp.board.model.visible().length)) === 0);
+ok("skip: TV shows the new empty canvas", (await tvItems()) === 0 && (await V(() => window.__dp.cv)) !== cv1);
+await stroke(0.6, 0.2, 0.8, 0.8);
+await stroke(0.1, 0.8, 0.3, 0.9);
+ok("TV shows word 2's two lines", (await tvItems()) === 2);
+
+await tab.click("#gBack");
+await tv.waitForTimeout(400);
+ok("back: word 1 and its drawing return on the tablet", (await tab.textContent("#gWord")).startsWith(w1[0]) && (await T(() => window.__dp.board.model.visible().length)) === 1);
+ok("back: TV shows word 1's drawing again", (await tvItems()) === 1);
+
+await tab.click("#gHot");
+await tv.waitForSelector(".emoji", { timeout: 2000 }).catch(() => {});
+ok("hot: 🔥 flashes on the TV", (await tv.textContent("body")).includes("🔥"));
+
+await tab.click("#gPause");
+await tv.waitForTimeout(300);
+ok("pause covers the tablet", await tab.isVisible("#gPauseScr"));
+ok("pause covers the drawing on the TV", await tv.isVisible("#scrPause"));
+const c1 = await tv.textContent("#hClock");
+await tv.waitForTimeout(1300);
+ok("TV clock stands still while paused", (await tv.textContent("#hClock")) === c1, c1);
+ok("no secret word on TV during pause", (await tvLeaks(w1)).length === 0);
+await shot(tv, "p3-tv-pause");
+await tab.click("#gResume");
+await tv.waitForSelector("#scrPause", { state: "hidden", timeout: 2000 });
+ok("resume removes the cover", true);
+
+for (let i = 0; i < 3; i++) { await tab.click("#gGuessed"); await tab.waitForTimeout(150); }
+await tv.waitForSelector("#scrBetween", { state: "visible", timeout: 3000 });
+ok("all guessed → between turns on tablet", await tab.isVisible("#gBetween"));
+ok("TV result: 3 of 3", plain(await tv.textContent("#bTitle")).includes("3 מתוך 3"));
+ok("TV shows the scores", (await tv.textContent("#bBars")).includes("האדומים"));
+await tv.waitForTimeout(500);
+ok("TV between screen shows word 1's drawing", (await V(() => window.__dp.replay.model.visible().length)) === 1);
+ok("TV between screen lists the words now", w1.every((w) => "".concat(w)) && (await tv.textContent("#bThumbs")).includes(w1[0]));
+await shot(tv, "p3-tv-between");
+await shot(tab, "p3-tablet-between");
+
+// ---------- turn 2: the timer runs out ----------
+await tab.click("#gContinue");
+await tv.waitForSelector("#scrPass", { state: "visible", timeout: 3000 });
+ok("next drawer is the other team's player", (await tv.textContent("#passWho")) === "נועה");
+await tab.click("#gReady");
+await tab.waitForSelector("#gCount", { state: "hidden", timeout: 6000 });
+const w2 = await words();
+ok("turn 2 words are new", w2.every((w) => !w1.includes(w)), w2.join(","));
+await stroke(0.3, 0.3, 0.7, 0.3);
+ok("no secret word on TV in turn 2", (await tvLeaks(w2)).length === 0);
+await tv.waitForSelector("#scrBetween", { state: "visible", timeout: 14000 });
+ok("time up → between turns by itself", true);
+ok("time up: nothing guessed", plain(await tv.textContent("#bTitle")).includes("0 מתוך 3"));
+
+await tab.click("#gContinue");
+await tv.waitForSelector("#scrWin", { state: "visible", timeout: 3000 });
+ok("winner on TV", (await tv.textContent("#winWho")).includes("האדומים ניצחו"));
+ok("winner on tablet", (await tab.textContent("#gWinWho")).includes("האדומים ניצחו"));
+await shot(tv, "p3-tv-win");
+await shot(tab, "p3-tablet-win");
+
+const used = await T(() => window.__dp.setupScreen.setup.usedWords);
+ok("used words saved in the setup", [...w1, ...w2].every((w) => used.includes(w)), used.length + "");
+
+await tab.click("#gToSetup");
+await tv.waitForSelector("#wait", { state: "visible", timeout: 3000 });
+ok("back to setup: TV waits again", await tab.isVisible("#setup"));
+
+ok("no page errors", errors.length === 0, errors.join(" | "));
+await browser.close();
+console.log(results.join("\n"));
+process.exit(results.some((r) => r.startsWith("FAIL")) ? 1 : 0);

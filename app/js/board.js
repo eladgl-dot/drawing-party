@@ -4,7 +4,7 @@ import { Model } from "./ops.js";
 import { MODEL_W, MODEL_H } from "./geom.js";
 
 export function createBoard(canvas, { bg = "#ffffff" } = {}) {
-  const model = new Model(bg);
+  let model = new Model(bg);
   const ink = document.createElement("canvas");
   ink.width = MODEL_W; ink.height = MODEL_H;
   const ictx = ink.getContext("2d");
@@ -105,8 +105,17 @@ export function createBoard(canvas, { bg = "#ffffff" } = {}) {
   }
 
   return {
-    model,
+    get model() { return model; },
     view,
+    /** Show another picture: replace everything with these ops (one canvas per word). */
+    load(msgs = []) {
+      model = new Model(bg);
+      for (const m of msgs) { try { model.apply(m); } catch (e) { console.warn("bad op skipped", m, e); } }
+      Object.assign(view, { s: 1, ox: 0, oy: 0 });
+      preview = null;
+      dirty = true;
+      schedule();
+    },
     apply(msg) {
       const r = model.apply(msg);
       if (dirty) { /* a full redraw is pending and will include this item */ }

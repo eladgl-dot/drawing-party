@@ -1,0 +1,68 @@
+// Live check against the real Firebase project: sign-in, rules, drawing reaches the TV, lag, game state.
+// Usage: node tests/e2e-firebase.mjs <port> [outDir]   (server: python -m http.server <port> --directory app)
+import { createRequire } from "node:module";
+const require = createRequire((process.env.PW_DIR || process.cwd()) + "/");
+const { chromium } = require("playwright-core");
+
+const BASE = `http://127.0.0.1:${process.argv[2] || 8766}/`;
+const OUT = process.argv[3] || ".";
+const results = [];
+const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`);
+
+const browser = await chromium.launch({ channel: "msedge", headless: true });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
+const errors = [];
+const watch = (p, tag) => {
+  p.on("pageerror", (e) => errors.push(tag + " pageerror: " + e.message));
+  p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|cast_sender|net::ERR/.test(m.text())) errors.push(tag + " console: " + m.text()); });
+  p.on("dialog", (d) => d.accept());
+};
+const tab = await ctx.newPage(); watch(tab, "tablet");
+await tab.goto(BASE);
+await tab.waitForFunction(() => window.__dp && window.__dp.play, null, { timeout: 30000 }).catch(() => {});
+const mode = await tab.evaluate(() => window.__dp && window.__dp.relay.mode).catch(() => null);
+ok("tablet connects to Firebase", mode === "firebase", String(mode) + " " + (await tab.textContent("#hint")));
+if (mode !== "firebase") { console.log(results.join("\n") + "\n" + errors.join("\n")); process.exit(1); }
+
+const tv = await ctx.newPage(); watch(tv, "tv");
+await tv.setViewportSize({ width: 1280, height: 720 });
+await tv.goto(await tab.getAttribute("#viewerLink", "href"));
+await tv.waitForFunction(() => window.__dp && window.__dp.board, null, { timeout: 30000 });
+await tv.waitForFunction(() => window.__dp.state, null, { timeout: 10000 }).catch(() => {});
+ok("TV gets the game state", (await tv.evaluate(() => window.__dp.state && window.__dp.state.scr)) === "setup");
+
+let syncErr = false;
+await tab.evaluate(() => window.__dp.showScreen("draw"));
+await tv.waitForFunction(() => window.__dp.cv === "free", null, { timeout: 10000 }).catch(() => {});
+const b = await tab.locator("#pad").boundingBox();
+for (let k = 0; k < 6; k++) {
+  await tab.mouse.move(b.x + 100 + k * 150, b.y + 200);
+  await tab.mouse.down();
+  for (let i = 1; i <= 20; i++) { await tab.mouse.move(b.x + 100 + k * 150 + i * 5, b.y + 200 + i * 15); await tab.waitForTimeout(16); }
+  await tab.mouse.up();
+}
+await tv.waitForTimeout(1500);
+const n = await tv.evaluate(() => window.__dp.board.model.visible().length);
+ok("TV shows the 6 strokes", n === 6, String(n));
+const lags = await tv.evaluate(() => window.__dp.lags.slice());
+const avg = lags.length ? Math.round(lags.reduce((a, x) => a + x, 0) / lags.length) : -1;
+const max = lags.length ? Math.round(Math.max(...lags)) : -1;
+ok("lag measured", lags.length > 5, `avg ${avg} ms, max ${max} ms, ${lags.length} chunks`);
+syncErr = await tab.isVisible("#syncErr");
+ok("no refused writes (rules accept the drawing)", !syncErr);
+await tab.evaluate(() => window.__dp.relay.setState({ scr: "setup", dark: false, t: Date.now() }));
+
+// a bad write must be refused by the rules
+const refused = await tab.evaluate(async () => {
+  let err = null;
+  window.__dp.relay.onError((e) => { err = e; });
+  await window.__dp.relay.sendOp("free", { type: "hack", id: "x" });
+  await new Promise((r) => setTimeout(r, 1500));
+  return err ? String(err.code || err.message) : null;
+});
+ok("rules refuse a bad message", !!refused, String(refused));
+await tv.screenshot({ path: `${OUT}/fb-tv.png` });
+ok("no page errors", errors.filter((e) => !/PERMISSION_DENIED|permission_denied/i.test(e)).length === 0, errors.join(" | "));
+await browser.close();
+console.log(results.join("\n"));
+process.exit(results.some((r) => r.startsWith("FAIL")) ? 1 : 0);

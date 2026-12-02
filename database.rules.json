@@ -8,26 +8,30 @@
         "owner": {
           ".write": "auth != null && !data.exists() && newData.val() === auth.uid && $sid.matches(/^[a-z0-9]{6,20}$/)"
         },
-        "live": {
+        "canvas": {
           ".write": "auth != null && root.child('sessions').child($sid).child('owner').val() === auth.uid",
-          "$msg": {
-            ".validate": "newData.hasChild('type')",
-            "type":   { ".validate": "newData.isString() && newData.val().matches(/^(start|pts|shape|fill|bg|del|undo|clear)$/)" },
-            "id":     { ".validate": "newData.isString() && newData.val().length <= 40" },
-            "target": { ".validate": "newData.isString() && newData.val().length <= 40" },
-            "tool":   { ".validate": "newData.val() === 'brush' || newData.val() === 'erase'" },
-            "shape":  { ".validate": "newData.val() === 'line' || newData.val() === 'rect' || newData.val() === 'ellipse' || newData.val() === 'tri'" },
-            "c":      { ".validate": "newData.isString() && newData.val().length <= 9" },
-            "w":      { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 0.2" },
-            "t":      { ".validate": "newData.isNumber()" },
-            "p":      { "$i": { ".validate": "$i.matches(/^[0-9]{1,4}$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" } },
-            "a":      { "$i": { ".validate": "$i.matches(/^[0-3]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" } },
-            "runs":   { ".validate": "newData.isString() && newData.val().length <= 1000000" },
-            "$other": { ".validate": false }
+          "$cv": {
+            ".validate": "$cv.matches(/^[a-z0-9]{1,40}$/)",
+            "$msg": {
+              ".validate": "newData.hasChild('type')",
+              "type":   { ".validate": "newData.isString() && newData.val().matches(/^(start|pts|shape|fill|bg|del|undo|clear)$/)" },
+              "id":     { ".validate": "newData.isString() && newData.val().length <= 40" },
+              "target": { ".validate": "newData.isString() && newData.val().length <= 40" },
+              "tool":   { ".validate": "newData.val() === 'brush' || newData.val() === 'erase'" },
+              "shape":  { ".validate": "newData.val() === 'line' || newData.val() === 'rect' || newData.val() === 'ellipse' || newData.val() === 'tri'" },
+              "c":      { ".validate": "newData.isString() && newData.val().length <= 9" },
+              "w":      { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 0.2" },
+              "t":      { ".validate": "newData.isNumber()" },
+              "p":      { "$i": { ".validate": "$i.matches(/^[0-9]{1,4}$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" } },
+              "a":      { "$i": { ".validate": "$i.matches(/^[0-3]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" } },
+              "runs":   { ".validate": "newData.isString() && newData.val().length <= 1000000" },
+              "$other": { ".validate": false }
+            }
           }
         },
         "state": {
-          ".write": "auth != null && root.child('sessions').child($sid).child('owner').val() === auth.uid"
+          ".write": "auth != null && root.child('sessions').child($sid).child('owner').val() === auth.uid",
+          ".validate": "newData.hasChild('scr')"
         }
       }
     }

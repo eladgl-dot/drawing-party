@@ -66,6 +66,7 @@
   .muted{color:var(--muted);font-size:12px}
 </style>
 <link rel="stylesheet" href="css/setup.css">
+<link rel="stylesheet" href="css/game.css">
 </head>
 <body>
 <section id="setup"></section>
@@ -149,6 +150,7 @@ import { initCast } from "./js/cast.js";
 import { floodFill, dilate, encodeRuns } from "./js/fill.js";
 import { hitItem, MODEL_W, MODEL_H } from "./js/geom.js";
 import { initSetupScreen } from "./js/setup-screen.js";
+import { initPlay } from "./js/play.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -181,37 +183,52 @@ function layout() {
 layout();
 addEventListener("resize", layout);
 
-// ================= screens: setup ↔ drawing (Phase 3 adds the turn flow in between) =================
+// ================= screens: setup ↔ game (play.js runs the turns) =================
 const setupScreen = initSetupScreen($("setup"), {
-  onStart() { showScreen("draw"); },
+  onStart() { play.start(); },
 });
+let play = null;
 function showScreen(which) {
   $("setup").hidden = which !== "setup";
   $("drawScreen").hidden = which !== "draw";
   if (which === "draw") layout();               // the canvas had no size while hidden
   closePops();
+  if (which === "draw" && !(play && play.running)) openCanvas("free");
+  if (play) play.idle(which);
 }
 $("home").onclick = () => showScreen("setup");
 const zoomOn = () => setupScreen.setup.settings.zoom;
 
-const mine = [];                                   // ids of my ops, for undo
+// One canvas per word: `cv` is the one being drawn; `store` keeps the ops of every canvas of this run
+// (so ⏮/⏭ between words shows each picture again).
+let cv = "free", mine = [];                       // mine: ids of my ops on this canvas, for undo
+const store = new Map();
 const newId = () => sessionId + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const UNDOABLE = new Set(["start", "shape", "fill", "bg", "del", "clear"]);
+function send(msg) {
+  if (!store.has(cv)) store.set(cv, []);
+  store.get(cv).push(msg);
+  relay.sendOp(cv, msg);
+}
 function emit(msg, undoable = true) {
   board.apply(msg);
-  relay.send(msg);
+  send(msg);
   if (undoable && msg.id) mine.push(msg.id);
   $("undo").disabled = !nextUndo();
   $("hint").hidden = true;
 }
 const nextUndo = () => [...mine].reverse().find((id) => !board.model.isUndone(id));
-
-// Start from what is already stored (Firebase), so after a reload the tablet matches the TV.
-const UNDOABLE = new Set(["start", "shape", "fill", "bg", "del", "clear"]);
-for (const msg of relay.history) {
-  board.apply(msg);
-  if (UNDOABLE.has(msg.type) && msg.id) mine.push(msg.id);
+function openCanvas(id) {
+  cancelGesture();
+  cv = id;
+  const ops = store.get(id) || [];
+  board.load(ops);
+  mine = ops.filter((m) => UNDOABLE.has(m.type) && m.id).map((m) => m.id);
+  $("undo").disabled = !nextUndo();
+  $("hint").hidden = ops.length > 0;
+  showZoom();
 }
-if (relay.history.length) { $("hint").hidden = true; $("undo").disabled = !nextUndo(); }
+function forgetCanvases() { store.clear(); }
 
 // A refused or failed write means the TV no longer matches: say so plainly.
 relay.onError((e) => {
@@ -280,7 +297,7 @@ $("undo").onclick = () => {
   const id = nextUndo();
   if (!id) return;
   board.apply({ type: "undo", target: id });
-  relay.send({ type: "undo", target: id });
+  send({ type: "undo", target: id });
   $("undo").disabled = !nextUndo();
 };
 $("clear").onclick = () => { if (confirm("לנקות את כל הציור?")) emit({ type: "clear", id: newId() }); };
@@ -306,9 +323,9 @@ function cancelGesture() {
   if (gesture.kind === "stroke") {
     clearInterval(flushTimer); pending = [];
     board.apply({ type: "undo", target: gesture.id });
-    relay.send({ type: "undo", target: gesture.id });
+    send({ type: "undo", target: gesture.id });
   } else if (gesture.kind === "erase-hit") {          // a zoom started: give back what this touch erased
-    for (const id of gesture.dels) { board.apply({ type: "undo", target: id }); relay.send({ type: "undo", target: id }); }
+    for (const id of gesture.dels) { board.apply({ type: "undo", target: id }); send({ type: "undo", target: id }); }
   }
   board.setPreview(null);
   gesture = null;
@@ -497,7 +514,20 @@ async function wake() { try { await navigator.wakeLock?.request("screen"); } cat
 wake();
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && wake());
 
-window.__dp = { relay, sessionId, board, st, setTool, setColor, showScreen, setupScreen };   // for tests
+// ================= game flow =================
+let bank = [];
+try {
+  const res = await fetch("data/words.json");
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  bank = (await res.json()).words;
+} catch (e) { console.warn("word list failed", e); toast("רשימת המילים לא נטענה – רעננו את הדף"); }
+play = initPlay({
+  relay, bank, toast, showScreen, openCanvas, forgetCanvases, stopGesture: () => cancelGesture(),
+  getSetup: () => setupScreen.setup, updateSetup: (s) => setupScreen.update(s),
+});
+play.idle("setup");
+
+window.__dp = { relay, sessionId, board, st, setTool, setColor, showScreen, setupScreen, play, openCanvas, get cv() { return cv; } };   // for tests
 </script>
 </body>
 </html>

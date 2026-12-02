@@ -240,5 +240,5 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
   }
 
   render();
-  return { get setup() { return s; } };
+  return { get setup() { return s; }, update: (next) => commit(next) };
 }

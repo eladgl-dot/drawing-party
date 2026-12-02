@@ -1,0 +1,29 @@
+{
+  "note": "Starter list for testing the game flow. Phase 5 replaces it with the full bank (~500 per age group).",
+  "words": [
+    {"w":"חתול","age":"k","cat":"animals"},{"w":"כלב","age":"k","cat":"animals"},{"w":"דג","age":"k","cat":"animals"},{"w":"פרפר","age":"k","cat":"animals"},
+    {"w":"תפוח","age":"k","cat":"food"},{"w":"בננה","age":"k","cat":"food"},{"w":"גלידה","age":"k","cat":"food"},{"w":"עוגה","age":"k","cat":"food"},
+    {"w":"כדור","age":"k","cat":"objects"},{"w":"בית","age":"k","cat":"places"},{"w":"שמש","age":"k","cat":"nature"},{"w":"עץ","age":"k","cat":"nature"},
+    {"w":"מכונית","age":"k","cat":"transport"},{"w":"אוטובוס","age":"k","cat":"transport"},{"w":"יד","age":"k","cat":"body"},{"w":"עין","age":"k","cat":"body"},
+
+    {"w":"ג׳ירפה","age":"g12","cat":"animals"},{"w":"צב","age":"g12","cat":"animals"},{"w":"ארנב","age":"g12","cat":"animals"},{"w":"פיצה","age":"g12","cat":"food"},
+    {"w":"אבטיח","age":"g12","cat":"food"},{"w":"מטרייה","age":"g12","cat":"objects"},{"w":"משקפיים","age":"g12","cat":"objects"},{"w":"גן שעשועים","age":"g12","cat":"places"},
+    {"w":"קשת בענן","age":"g12","cat":"nature"},{"w":"ים","age":"g12","cat":"nature"},{"w":"כדורגל","age":"g12","cat":"sports"},{"w":"אופניים","age":"g12","cat":"transport"},
+    {"w":"רכבת","age":"g12","cat":"transport"},{"w":"רופא","age":"g12","cat":"jobs"},{"w":"לקפוץ","age":"g12","cat":"actions"},{"w":"אף","age":"g12","cat":"body"},
+
+    {"w":"תמנון","age":"g36","cat":"animals"},{"w":"פינגווין","age":"g36","cat":"animals"},{"w":"המבורגר","age":"g36","cat":"food"},{"w":"סושי","age":"g36","cat":"food"},
+    {"w":"מגדלור","age":"g36","cat":"places"},{"w":"ספרייה","age":"g36","cat":"places"},{"w":"הר געש","age":"g36","cat":"nature"},{"w":"מפל","age":"g36","cat":"nature"},
+    {"w":"כדורסל","age":"g36","cat":"sports"},{"w":"סקייטבורד","age":"g36","cat":"sports"},{"w":"צוללת","age":"g36","cat":"transport"},{"w":"מסוק","age":"g36","cat":"transport"},
+    {"w":"כבאי","age":"g36","cat":"jobs"},{"w":"לשחות","age":"g36","cat":"actions"},{"w":"מצלמה","age":"g36","cat":"objects"},{"w":"שלד","age":"g36","cat":"body"},
+
+    {"w":"זיקית","age":"teen","cat":"animals"},{"w":"לוויתן","age":"teen","cat":"animals"},{"w":"שקשוקה","age":"teen","cat":"food"},{"w":"פופקורן","age":"teen","cat":"food"},
+    {"w":"אוזניות","age":"teen","cat":"objects"},{"w":"קניון","age":"teen","cat":"places"},{"w":"מדבר","age":"teen","cat":"nature"},{"w":"גלישה","age":"teen","cat":"sports"},
+    {"w":"רכבל","age":"teen","cat":"transport"},{"w":"אסטרונאוט","age":"teen","cat":"jobs"},{"w":"לרקוד","age":"teen","cat":"actions"},{"w":"סלפי","age":"teen","cat":"actions"},
+    {"w":"לב","age":"teen","cat":"body"},{"w":"טלסקופ","age":"teen","cat":"objects"},{"w":"מערה","age":"teen","cat":"nature"},{"w":"מוזיאון","age":"teen","cat":"places"},
+
+    {"w":"קנגורו","age":"adult","cat":"animals"},{"w":"דורבן","age":"adult","cat":"animals"},{"w":"חומוס","age":"adult","cat":"food"},{"w":"פלאפל","age":"adult","cat":"food"},
+    {"w":"מגהץ","age":"adult","cat":"objects"},{"w":"שעון חול","age":"adult","cat":"objects"},{"w":"נמל תעופה","age":"adult","cat":"places"},{"w":"בית משפט","age":"adult","cat":"places"},
+    {"w":"צונאמי","age":"adult","cat":"nature"},{"w":"ליקוי חמה","age":"adult","cat":"nature"},{"w":"גולף","age":"adult","cat":"sports"},{"w":"מצנח","age":"adult","cat":"transport"},
+    {"w":"מנצח תזמורת","age":"adult","cat":"jobs"},{"w":"לנחור","age":"adult","cat":"actions"},{"w":"להתעטש","age":"adult","cat":"actions"},{"w":"ריאות","age":"adult","cat":"body"}
+  ]
+}
