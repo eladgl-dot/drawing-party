@@ -5,7 +5,7 @@ import {
   newRun, pickWords, newTurn, currentWord, turnDone, guessed, skip, back, finishTurn,
   applyResult, runOver, standings, turnsPerCycle,
 } from "./game.js";
-import { CATEGORIES } from "./setup.js";
+import { CATEGORIES, playingTeams } from "./setup.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const catLabel = (id) => (CATEGORIES.find((c) => c.id === id) || { label: "" }).label;
@@ -90,6 +90,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   // ---------- run ----------
   function start() {
     snap = structuredClone(getSetup());
+    snap.teams = playingTeams(snap);              // teams nobody is in sit this game out
     run = newRun(snap);
     rid = Date.now().toString(36);
     forgetCanvases();
@@ -226,8 +227,10 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     setDrawUi(false);
     const st = standings(run);
     const names = st.winners.map((id) => teamInfo(id).name);
-    $("gWinWho").textContent = names.length > 1 ? "תיקו! " + names.join(" ו") : names[0] + " ניצחו!";
-    $("gWinWho").style.color = names.length > 1 ? "" : teamInfo(st.winners[0]).color;
+    const solo = snap.teams.length === 1;
+    $("gWinWho").textContent = solo ? `כל הכבוד! ${iso(st.order[0].score)} נקודות` :
+      names.length > 1 ? "תיקו! " + names.map(fsi).join(" ו") : fsi(names[0]) + " ניצחו!";
+    $("gWinWho").style.color = names.length > 1 || solo ? "" : teamInfo(st.winners[0]).color;
     bars($("gWinBars"));
     only("gWin");
     publish({ scr: "win", rid, scores: scores(), winners: st.winners.map(teamInfo) });

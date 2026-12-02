@@ -24,6 +24,13 @@ const mode = await tab.evaluate(() => window.__dp && window.__dp.relay.mode).cat
 ok("tablet connects to Firebase", mode === "firebase", String(mode) + " " + (await tab.textContent("#hint")));
 if (mode !== "firebase") { console.log(results.join("\n") + "\n" + errors.join("\n")); process.exit(1); }
 
+// Without a Cast session the game must not start.
+await tab.evaluate(() => window.__dp.setupScreen.update({ ...window.__dp.setupScreen.setup,
+  players: [{ id: "pa", name: "אבא", age: "adult" }], teams: window.__dp.setupScreen.setup.teams.map((t, i) => ({ ...t, players: i ? [] : ["pa"] })) }));
+await tab.click("[data-act=start]");
+await tab.waitForTimeout(300);
+ok("no TV connected: start is refused with a reason", (await tab.isHidden("#gPass")) && (await tab.textContent("#sStartErr")).includes("טלוויזיה"));
+
 const tv = await ctx.newPage(); watch(tv, "tv");
 await tv.setViewportSize({ width: 1280, height: 720 });
 await tv.goto(await tab.getAttribute("#viewerLink", "href"));

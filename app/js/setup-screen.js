@@ -2,9 +2,10 @@
 // State and rules live in setup.js; this file only draws it and handles taps.
 import {
   AGES, CATEGORIES, TWISTS, MAX_PLAYERS, MAX_TEAMS, MIN_TEAMS,
-  addPlayer, removePlayer, cycleAge, setTeamCount, movePlayer, moveToNextTeam, shuffleTeams,
+  addPlayer, removePlayer, cycleAge, setTeamCount, movePlayer, shuffleTeams,
   canStart, resetPlayers, resetWords, resetAll, loadSetup,
 } from "./setup.js";
+import { VERSION, serverVersion, hardRefresh } from "./version.js";
 
 const KEY = "dp.setup";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -13,7 +14,7 @@ const ERR = {
   empty: "צריך לכתוב שם", long: "השם ארוך מדי (עד 20 אותיות)", duplicate: "כבר יש שחקן בשם הזה",
   full: "אפשר עד 20 שחקנים", age: "בחרו קבוצת גיל",
 };
-const START_ERR = { few: "הוסיפו לפחות 2 שחקנים", "team-empty": "בכל קבוצה צריך להיות לפחות שחקן אחד" };
+const START_ERR = { few: "הוסיפו לפחות שחקן אחד" };
 
 export function initSetupScreen(root, { onStart, onChange = () => {} }) {
   let s = loadSetup(localStorage.getItem(KEY));
@@ -40,7 +41,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
         <div class="plist" id="sPlayers"></div>
       </section>
       <section class="card">
-        <h2>קבוצות <span class="count">גוררים שם לקבוצה אחרת, או נוגעים בו</span></h2>
+        <h2>קבוצות <span class="count">גוררים שם לקבוצה אחרת</span></h2>
         <div class="teams" id="sTeams"></div>
         <div class="trow">
           מספר קבוצות
@@ -87,7 +88,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
     else if (e.target.closest(".x")) commit(removePlayer(s, row.dataset.pid));
   };
 
-  // ---------- teams: tap = next team, drag = chosen team ----------
+  // ---------- teams: drag a name to another team (owner answer round 5: drag only) ----------
   $("sTMinus").onclick = () => commit(setTeamCount(s, s.teams.length - 1));
   $("sTPlus").onclick = () => commit(setTeamCount(s, s.teams.length + 1));
   $("sShuffle").onclick = () => { commit(shuffleTeams(s)); toast("🎲 הקבוצות עורבבו"); };
@@ -117,8 +118,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
     const d = drag; drag = null;
     d.ghost?.remove(); d.over?.classList.remove("over"); d.chip.classList.remove("drag");
     if (cancelled) return;
-    if (!d.moving) commit(moveToNextTeam(s, d.pid));
-    else if (d.over) commit(movePlayer(s, d.pid, d.over.dataset.tid));
+    if (d.moving && d.over) commit(movePlayer(s, d.pid, d.over.dataset.tid));
   };
   $("sTeams").addEventListener("pointerup", (e) => endDrag(e, false));
   $("sTeams").addEventListener("pointercancel", (e) => endDrag(e, true));
@@ -138,7 +138,8 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
     else if (a === "start") {
       const r = canStart(s);
       if (!r.ok) { root.querySelector("#sStartErr").textContent = START_ERR[r.reason]; return; }
-      onStart(s);
+      const err = onStart(s);                     // e.g. "connect the TV first"
+      root.querySelector("#sStartErr").textContent = err || "";
       return;
     }
     commit(n);
@@ -177,12 +178,20 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
           <button class="danger" data-reset="words">איפוס מילים (${s.usedWords.length} בשימוש)</button>
           <button class="danger big" data-reset="all">איפוס מלא</button>
         </div>
+        <h3>גרסה</h3>
+        <div class="vrow">
+          <span class="v" id="sVer">גרסה <b dir="ltr">${esc(VERSION)}</b></span>
+          <button class="btn2" data-upd="check">🔍 בדיקת עדכון</button>
+          <button class="btn2" data-upd="hard" title="מוחק את הקבצים השמורים וטוען מחדש מהשרת. השחקנים וההגדרות נשמרים">🔄 רענון מלא</button>
+        </div>
       </div>`;
     };
     draw();
     sheet.onclick = (e) => {
       if (e.target === sheet || e.target.closest("[data-close]")) { sheet.remove(); return; }
       const n = structuredClone(s), st = n.settings;
+      const u = e.target.closest("[data-upd]");
+      if (u) { update(u.dataset.upd); return; }
       const t = e.target.closest("[data-sw],[data-tm],[data-cat],[data-tw],[data-reset]");
       if (!t) return;
       if (t.dataset.sw) st[t.dataset.sw] = !st[t.dataset.sw];
@@ -206,6 +215,14 @@ export function initSetupScreen(root, { onStart, onChange = () => {} }) {
       commit(n);
       draw();
     };
+  }
+
+  async function update(kind) {
+    if (kind === "hard") { toast("🔄 טוען מחדש מהשרת…"); hardRefresh(); return; }
+    const v = await serverVersion();
+    if (!v) toast("אין חיבור לשרת – נסו שוב");
+    else if (v === VERSION) toast("✔ זו הגרסה האחרונה (" + v + ")");
+    else { toast("נמצאה גרסה " + v + " – מעדכן…"); hardRefresh(); }
   }
 
   // ---------- render ----------

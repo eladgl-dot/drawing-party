@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0f1020">
 <title>מסיבת ציורים</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -151,6 +154,7 @@ import { floodFill, dilate, encodeRuns } from "./js/fill.js";
 import { hitItem, MODEL_W, MODEL_H } from "./js/geom.js";
 import { initSetupScreen } from "./js/setup-screen.js";
 import { initPlay } from "./js/play.js";
+import { VERSION, serverVersion, hardRefresh, registerServiceWorker } from "./js/version.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -185,7 +189,15 @@ addEventListener("resize", layout);
 
 // ================= screens: setup ↔ game (play.js runs the turns) =================
 const setupScreen = initSetupScreen($("setup"), {
-  onStart() { play.start(); },
+  onStart() {
+    if (!play) return "רגע, טוען…";
+    // The game needs the TV: the guessers watch the drawing there. Test mode (?local) has no Cast.
+    if (relay.mode !== "local" && !(castCtl && castCtl.isCasting())) {
+      toast("חברו קודם את הטלוויזיה: לחצו על כפתור השידור 📺 למעלה");
+      return "אין טלוויזיה מחוברת. לחצו על כפתור השידור למעלה ובחרו את הטלוויזיה";
+    }
+    play.start();
+  },
 });
 let play = null;
 function showScreen(which) {
@@ -526,6 +538,23 @@ play = initPlay({
   getSetup: () => setupScreen.setup, updateSetup: (s) => setupScreen.update(s),
 });
 play.idle("setup");
+
+// ================= version + updates =================
+// A newer deploy shows a banner on the setup screen (never in the middle of a game).
+registerServiceWorker();
+const updBar = Object.assign(document.createElement("button"), { className: "updbar", hidden: true });
+document.body.append(updBar);
+updBar.onclick = () => hardRefresh();
+async function checkUpdate() {
+  const v = await serverVersion();
+  if (v && v !== VERSION && VERSION !== "dev" && !play.running) {
+    updBar.textContent = `🔄 יש גרסה חדשה (${"⁦" + v + "⁩"}) – לחצו לעדכון`;
+    updBar.hidden = false;
+  }
+}
+checkUpdate();
+setInterval(checkUpdate, 5 * 60000);
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkUpdate());
 
 window.__dp = { relay, sessionId, board, st, setTool, setColor, showScreen, setupScreen, play, openCanvas, get cv() { return cv; } };   // for tests
 </script>

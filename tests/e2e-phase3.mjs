@@ -49,7 +49,8 @@ const words = () => T(() => window.__dp.play.turn.words.map((x) => x.w));
 // The secret words must not be anywhere on the TV page or in the state it receives.
 async function tvLeaks(list) {
   const text = await tv.evaluate(() => document.body.innerText + JSON.stringify(window.__dp.state));
-  return list.filter((w) => text.includes(w));
+  // whole words only: the kids' word "יד" is inside "וידאו", which is not a leak
+  return list.filter((w) => new RegExp(`(^|[^א-ת])${w}($|[^א-ת])`).test(text));
 }
 async function stroke(x0, y0, x1, y1) {
   const b = await tab.locator("#pad").boundingBox();
@@ -149,8 +150,8 @@ ok("time up: nothing guessed", plain(await tv.textContent("#bTitle")).includes("
 
 await tab.click("#gContinue");
 await tv.waitForSelector("#scrWin", { state: "visible", timeout: 3000 });
-ok("winner on TV", (await tv.textContent("#winWho")).includes("האדומים ניצחו"));
-ok("winner on tablet", (await tab.textContent("#gWinWho")).includes("האדומים ניצחו"));
+ok("winner on TV", plain(await tv.textContent("#winWho")).includes("האדומים ניצחו"));
+ok("winner on tablet", plain(await tab.textContent("#gWinWho")).includes("האדומים ניצחו"));
 await shot(tv, "p3-tv-win");
 await shot(tab, "p3-tablet-win");
 
@@ -160,6 +161,21 @@ ok("used words saved in the setup", [...w1, ...w2].every((w) => used.includes(w)
 await tab.click("#gToSetup");
 await tv.waitForSelector("#wait", { state: "visible", timeout: 3000 });
 ok("back to setup: TV waits again", await tab.isVisible("#setup"));
+
+// ---------- one player is enough ----------
+await T(() => window.__dp.setupScreen.update({ ...window.__dp.setupScreen.setup,
+  players: [{ id: "pa", name: "אבא", age: "adult" }],
+  teams: window.__dp.setupScreen.setup.teams.map((t, i) => ({ ...t, players: i ? [] : ["pa"] })) }));
+await tab.click("[data-act=start]");
+await tab.waitForSelector("#gPass", { state: "visible", timeout: 3000 }).catch(() => {});
+ok("1 player: the game starts", await tab.isVisible("#gPass"));
+ok("1 player: only the team with a player plays", (await T(() => window.__dp.play.run.turns.length)) === 1);
+await tab.click("#gReady");
+await tab.waitForSelector("#gCount", { state: "hidden", timeout: 6000 });
+await tab.click("#gPause"); await tab.click("#gQuit");
+await tv.waitForSelector("#scrWin", { state: "visible", timeout: 3000 });
+ok("1 player: end screen shows the points, not a winner", plain(await tv.textContent("#winWho")).includes("0 נקודות"));
+await tab.click("#gToSetup");
 
 ok("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();

@@ -3,7 +3,9 @@
 import { Model } from "./ops.js";
 import { MODEL_W, MODEL_H } from "./geom.js";
 
-export function createBoard(canvas, { bg = "#ffffff" } = {}) {
+const DEFAULT_BG = "#ffffff";
+
+export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
   let model = new Model(bg);
   const ink = document.createElement("canvas");
   ink.width = MODEL_W; ink.height = MODEL_H;
@@ -77,7 +79,7 @@ export function createBoard(canvas, { bg = "#ffffff" } = {}) {
     if (dirty) { dirty = false; rebuild(); }
     const W = canvas.width, H = canvas.height, k = W / canvas.getBoundingClientRect().width || 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = model.bg;
+    ctx.fillStyle = paperStyle(W, H, k);
     ctx.fillRect(0, 0, W, H);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(ink, view.ox * k, view.oy * k, W * view.s, H * view.s);
@@ -85,6 +87,19 @@ export function createBoard(canvas, { bg = "#ffffff" } = {}) {
       ctx.setTransform((W * view.s) / MODEL_W, 0, 0, (H * view.s) / MODEL_H, view.ox * k, view.oy * k);
       preview(ctx, shapePath);
     }
+  }
+  // The default white background is shown as "paper": white in the middle, fading to light grey at the
+  // edges (owner request). It follows zoom. A chosen background colour is flat. The fill bucket still
+  // sees plain white (pixels()), so a fill is not stopped by the shading.
+  function paperStyle(W, H, k) {
+    if (model.bg.toLowerCase() !== DEFAULT_BG) return model.bg;
+    if (!Number.isFinite(k)) k = 1;               // canvas hidden (no size yet)
+    const cx = view.ox * k + (W * view.s) / 2, cy = view.oy * k + (H * view.s) / 2;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(W, H) * 0.55 * view.s);
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(0.55, "#fcfcfd");
+    g.addColorStop(1, "#dfe0e6");
+    return g;
   }
   const schedule = () => { if (!frame) frame = requestAnimationFrame(render); };
 

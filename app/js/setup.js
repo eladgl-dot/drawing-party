@@ -167,12 +167,14 @@ export function shuffleTeams(s, rand = Math.random) {
   return n;
 }
 
-/** {ok:true} or {ok:false, reason:"few"|"team-empty"} */
+/** {ok:true} or {ok:false, reason:"few"}. One player is enough; teams nobody is in are left out of the game. */
 export function canStart(s) {
-  if (s.players.length < 2) return { ok: false, reason: s.players.length ? "team-empty" : "few" };
-  if (s.teams.some((t) => !t.players.length)) return { ok: false, reason: "team-empty" };
+  if (s.players.length < 1) return { ok: false, reason: "few" };
   return { ok: true };
 }
+
+/** The teams that play: those with at least one player. */
+export const playingTeams = (s) => s.teams.filter((t) => t.players.length);
 
 export function resetPlayers(s) {
   const n = clone(s);

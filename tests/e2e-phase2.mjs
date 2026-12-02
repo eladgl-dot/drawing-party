@@ -27,7 +27,7 @@ ok("starts on the setup screen", (await page.isVisible("#setup")) && (await page
 ok("page is RTL", (await page.evaluate(() => document.documentElement.dir)) === "rtl");
 
 await page.click("[data-act=start]");
-ok("start with no players shows a reason", (await page.textContent("#sStartErr")).includes("לפחות 2"));
+ok("start with no players shows a reason", (await page.textContent("#sStartErr")).includes("לפחות שחקן"));
 
 async function add(name, age) {
   await page.selectOption("#sAge", age);
@@ -56,12 +56,12 @@ await page.click("#sShuffle");
 const sizes = await teamSizes();
 ok("shuffle keeps teams balanced", Math.max(...sizes) - Math.min(...sizes) <= 1, JSON.stringify(sizes));
 
-// tap a chip = move to the next team
+// a tap does nothing (owner answer round 5: drag only)
 let s = await S();
 const pid = s.teams[0].players[0];
 await page.click(`.chip[data-pid="${pid}"]`);
 s = await S();
-ok("tap moves the player to the next team", s.teams[1].players.includes(pid));
+ok("tap leaves the player in the team", s.teams[0].players.includes(pid));
 
 // drag a chip to the third team
 const chip = page.locator(`.chip[data-pid="${pid}"]`);
@@ -72,7 +72,7 @@ await page.mouse.move(cb.x + 30, cb.y + 10, { steps: 4 });
 await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2, { steps: 8 });
 await page.mouse.up();
 s = await S();
-ok("drag moves the player to the chosen team", s.teams[2].players.includes(pid) && !s.teams[1].players.includes(pid));
+ok("drag moves the player to the chosen team", s.teams[2].players.includes(pid) && !s.teams[0].players.includes(pid));
 
 // game options
 await page.click("[data-act=multi]");
@@ -104,11 +104,6 @@ const s2 = await S();
 ok("setup saved after reload", s2.players.length === 5 && s2.teams.length === 3 && s2.settings.timer.k === 105 && s2.mode === "multi" && JSON.stringify(s2.teams) === JSON.stringify(s.teams));
 
 // start → drawing screen; zoom is off so a pinch does nothing; 🏠 returns
-if ((await S()).teams.some((t) => !t.players.length)) {
-  await page.click("[data-act=start]");
-  ok("start refused while a team is empty", (await page.textContent("#sStartErr")).includes("בכל קבוצה"));
-  await page.click("#sTMinus");                        // back to 2 teams: everyone is placed again
-}
 await page.click("[data-act=start]");
 ok("start shows the pass screen", (await page.isVisible("#gPass")) && (await page.isHidden("#setup")));
 await page.click("#gReady");

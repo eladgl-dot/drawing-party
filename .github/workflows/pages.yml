@@ -33,6 +33,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Stamp the version (VERSION file + build number)
+        run: |
+          V="$(tr -d '[:space:]' < VERSION).${{ github.run_number }}"
+          sed -i "/@stamp/s/\"dev\"/\"$V\"/" app/js/version.js app/sw.js
+          echo "{\"version\":\"$V\"}" > app/version.json
+          grep -h "@stamp" app/js/version.js app/sw.js
+          cat app/version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app

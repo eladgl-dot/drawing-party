@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AGES, MAX_PLAYERS, MAX_TEAMS, CATEGORIES, TWISTS, defaultSetup, addPlayer, removePlayer, setAge, cycleAge,
-  setTeamCount, movePlayer, moveToNextTeam, shuffleTeams, canStart, resetPlayers, resetWords, resetAll,
+  setTeamCount, movePlayer, moveToNextTeam, shuffleTeams, canStart, playingTeams, resetPlayers, resetWords, resetAll,
   loadSetup, teamOf,
 } from "../app/js/setup.js";
 
@@ -115,13 +115,16 @@ test("shuffle is random (different seeds can differ)", () => {
   assert.equal(a.length, 4);
 });
 
-test("can start: needs every team to have a player", () => {
+test("can start: one player is enough; empty teams are left out", () => {
   let s = defaultSetup();
   assert.equal(canStart(s).ok, false);
+  assert.equal(canStart(s).reason, "few");
   s = addPlayer(s, "a", "adult").setup;
-  assert.equal(canStart(s).reason, "team-empty");
+  assert.equal(canStart(s).ok, true);
+  assert.deepEqual(playingTeams(s).map((t) => t.players.length), [1]);
   s = addPlayer(s, "b", "adult").setup;
   assert.equal(canStart(s).ok, true);
+  assert.equal(playingTeams(s).length, 2);
 });
 
 test("resets", () => {

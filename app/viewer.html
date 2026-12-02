@@ -98,6 +98,7 @@
   <span class="pill" id="lag">השהיה: –</span>
   <span class="pill" id="recv">מקלט: …</span>
   <span class="pill" id="awake" hidden></span>
+  <span class="pill" id="ver"></span>
   <span class="pill" id="uptime" title="כמה זמן המסך פתוח (בדיקת שומר מסך)">פתוח 0:00</span>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -107,6 +108,7 @@ import { firebaseConfig } from "./config.js";
 import { isValidSessionId, fitCanvas } from "./js/core.js";
 import { createRelay } from "./js/relay.js";
 import { createBoard } from "./js/board.js";
+import { VERSION, serverVersion } from "./js/version.js";
 
 const $ = (id) => document.getElementById(id);
 const sid = new URLSearchParams(location.search).get("s");
@@ -290,8 +292,10 @@ relay.onState((st) => {
   } else if (st.scr === "between") showBetween(st);
   else if (st.scr === "win") {
     const names = st.winners.map((x) => x.name);
-    $("winWho").textContent = names.length > 1 ? "תיקו! " + names.join(" ו") : names[0] + " ניצחו!";
-    $("winWho").style.color = names.length > 1 ? "" : st.winners[0].color;
+    const solo = st.scores.length === 1;
+    $("winWho").textContent = solo ? `כל הכבוד! ${iso(st.scores[0].score)} נקודות` :
+      names.length > 1 ? "תיקו! " + names.map(fsi).join(" ו") : fsi(names[0]) + " ניצחו!";
+    $("winWho").style.color = names.length > 1 || solo ? "" : st.winners[0].color;
     $("winBars").innerHTML = bars(st.scores);
     only("scrWin");
   }
@@ -354,6 +358,13 @@ function showBetween(st) {
   if (n > 1) replayTimer = setInterval(() => show((shown + 1) % n), 3500);
 }
 addEventListener("resize", () => replayBoard && replayBoard.resize());
+
+// Version: shown in the info pills; a newer deploy reloads the TV page, but only while no game is on.
+$("ver").textContent = "v" + VERSION;
+setInterval(async () => {
+  const v = await serverVersion();
+  if (v && v !== VERSION && VERSION !== "dev" && (!S || S.scr === "setup")) location.reload();
+}, 5 * 60000);
 
 window.__dp = { relay, lags, board: renderer, get state() { return S; }, get cv() { return curCv; }, get replay() { return replayBoard; } };
 </script>
