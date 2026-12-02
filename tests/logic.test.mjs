@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   makeSessionId, isValidSessionId, getOrCreateSessionId, fitCanvas, normPoint,
-  flatten, unflatten, viewerUrl, dashcastMessage,
+  flatten, unflatten, viewerUrl, dashcastMessage, mmss,
 } from "../app/js/core.js";
 
 function memStorage(init = {}) {
@@ -61,4 +61,17 @@ test("viewerUrl and DashCast message", () => {
   const url = viewerUrl("https://eladgl-dot.github.io/drawing-party/", "k7m2qx9a");
   assert.equal(url, "https://eladgl-dot.github.io/drawing-party/viewer.html?s=k7m2qx9a");
   assert.deepEqual(dashcastMessage(url), { url, force: false, reload: false, reload_time: 0 });
+  assert.equal(dashcastMessage(url, true).force, true);
+});
+
+test("viewerUrl extras: local, since, reconnect count", () => {
+  const url = viewerUrl("https://x/", "k7m2qx9a", { local: true, since: 1700000000123.7, r: 3 });
+  assert.equal(url, "https://x/viewer.html?s=k7m2qx9a&local&since=1700000000123&r=3");
+  assert.equal(viewerUrl("https://x/", "k7m2qx9a", { r: 0 }), "https://x/viewer.html?s=k7m2qx9a");
+});
+
+test("mmss countdown", () => {
+  assert.equal(mmss(120000), "2:00");
+  assert.equal(mmss(61001), "1:02");
+  assert.equal(mmss(-5), "0:00");
 });

@@ -10,14 +10,14 @@ const SENDER_SDK = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadC
  *   "loading" | "unavailable" (not Chrome / no SDK) | "no-devices" | "ready" |
  *   "connecting" | "casting" (detail = TV name) | "error" (detail = message)
  */
-export function initCast({ appId, namespace, getUrl, onStatus }) {
+export function initCast({ appId, namespace, getUrl, getForce = () => false, onStatus }) {
   let context = null;
   onStatus("loading");
 
   const sendPage = () => {
     const session = context && context.getCurrentSession();
     if (!session) return Promise.resolve(false);
-    return session.sendMessage(namespace, dashcastMessage(getUrl())).then(
+    return session.sendMessage(namespace, dashcastMessage(getUrl(), getForce())).then(
       () => { onStatus("casting", session.getCastDevice().friendlyName); return true; },
       (err) => { onStatus("error", String(err && (err.description || err.code || err))); return false; },
     );
@@ -51,6 +51,7 @@ export function initCast({ appId, namespace, getUrl, onStatus }) {
 
   return {
     resend: sendPage,
+    isCasting: () => !!(context && context.getCurrentSession()),
     stop: () => context && context.endCurrentSession(true),
   };
 }

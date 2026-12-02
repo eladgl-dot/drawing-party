@@ -49,12 +49,29 @@ export function unflatten(flat) {
   return out;
 }
 
-/** Viewer URL for a session; `base` is the app folder URL ending in "/". */
-export function viewerUrl(base, sessionId) {
-  return `${base}viewer.html?s=${encodeURIComponent(sessionId)}`;
+/**
+ * Viewer URL for a session; `base` is the app folder URL ending in "/".
+ * extra: { local: bool, since: ms (first cast time, for the uptime counter), r: reconnect count }
+ */
+export function viewerUrl(base, sessionId, extra = {}) {
+  let url = `${base}viewer.html?s=${encodeURIComponent(sessionId)}`;
+  if (extra.local) url += "&local";
+  if (extra.since) url += `&since=${Math.floor(extra.since)}`;
+  if (extra.r) url += `&r=${extra.r}`;
+  return url;
 }
 
-/** Message DashCast expects: load the page in its iframe, no auto reload. */
-export function dashcastMessage(url) {
-  return { url, force: false, reload: false, reload_time: 0 };
+/**
+ * Message DashCast expects. force=false: our page loads inside DashCast's iframe.
+ * force=true: DashCast navigates the whole TV page to ours, so our page can start
+ * Google's receiver code itself (with the idle timeout switched off).
+ */
+export function dashcastMessage(url, force = false) {
+  return { url, force: !!force, reload: false, reload_time: 0 };
+}
+
+/** Countdown text "m:ss" for the next timed reconnect. */
+export function mmss(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }

@@ -32,6 +32,7 @@
   .tools{position:absolute;bottom:12px;left:12px;display:flex;gap:8px;z-index:2}
   .hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#b8b6cc;font-size:22px;pointer-events:none}
   .note{font-size:13px;color:var(--muted)}
+  select{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px 8px;margin-inline-start:4px}
 </style>
 </head>
 <body>
@@ -44,6 +45,20 @@
   <span class="pill" id="castStatus">טוען Cast…</span>
   <div class="castbtn" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
   <button id="resend" hidden>שלח שוב לטלוויזיה</button>
+  <label class="note">טלוויזיה
+    <select id="tvMode">
+      <option value="direct">ישיר + ללא כיבוי (ניסוי)</option>
+      <option value="frame">בתוך DashCast</option>
+    </select>
+  </label>
+  <label class="note">חיבור מחדש
+    <select id="recast">
+      <option value="0">כבוי</option>
+      <option value="2">כל 2 דק׳ (בדיקה)</option>
+      <option value="9">כל 9 דק׳</option>
+    </select>
+  </label>
+  <span class="pill" id="recastIn" hidden></span>
   <a id="viewerLink" target="_blank" class="note">פתח מסך טלוויזיה בדפדפן</a>
 </header>
 <div id="stage">
@@ -55,7 +70,7 @@
 
 <script type="module">
 import { firebaseConfig, CAST_APP_ID, CAST_NAMESPACE } from "./config.js";
-import { getOrCreateSessionId, makeSessionId, fitCanvas, normPoint, flatten, viewerUrl } from "./js/core.js";
+import { getOrCreateSessionId, makeSessionId, fitCanvas, normPoint, flatten, viewerUrl, mmss } from "./js/core.js";
 import { createRelay } from "./js/relay.js";
 import { createRenderer } from "./js/render.js";
 import { initCast } from "./js/cast.js";
@@ -63,7 +78,20 @@ import { initCast } from "./js/cast.js";
 const $ = (id) => document.getElementById(id);
 let sessionId = getOrCreateSessionId(localStorage);
 const base = new URL("./", location.href).href;
-const tvUrl = () => viewerUrl(base, sessionId) + (relay && relay.mode === "local" ? "&local" : "");
+// castSince: when this casting run started (TV shows uptime from it); reconnects: timed re-sends so far.
+let castSince = 0, reconnects = 0;
+let recastAt = 0, recastTick = null;          // timed reconnect state (see scheduleRecast)
+const tvUrl = () => viewerUrl(base, sessionId, { local: relay && relay.mode === "local", since: castSince, r: reconnects });
+
+// Test settings, remembered on this tablet.
+for (const [id, def] of [["tvMode", "direct"], ["recast", "2"]]) {
+  $(id).value = localStorage.getItem("dp." + id) || def;
+  $(id).onchange = () => {
+    localStorage.setItem("dp." + id, $(id).value);
+    recastAt = 0; clearInterval(recastTick); recastTick = null;   // restart the countdown
+    scheduleRecast();
+  };
+}
 
 let relay;
 try {
@@ -89,8 +117,11 @@ const castText = {
   loading: "טוען Cast…", unavailable: "Cast לא זמין בדפדפן הזה (צריך Chrome)", "no-devices": "אין מכשירי Cast ברשת",
   ready: "מוכן לשידור", connecting: "מתחבר…", casting: "📺 משדר ל־", error: "שגיאה: ",
 };
-const castCtl = initCast({
-  appId: CAST_APP_ID, namespace: CAST_NAMESPACE, getUrl: tvUrl,
+let castCtl = null;                           // initCast reports status before it returns
+castCtl = initCast({
+  appId: CAST_APP_ID, namespace: CAST_NAMESPACE,
+  getUrl() { if (!castSince) castSince = Date.now(); return tvUrl(); },
+  getForce: () => $("tvMode").value === "direct",
   onStatus(state, detail) {
     $("castStatus").textContent = castText[state] + (detail || "");
     $("castStatus").className = "pill " + (state === "casting" ? "ok" : state === "error" || state === "unavailable" ? "bad" : "");
@@ -98,9 +129,31 @@ const castCtl = initCast({
     if (state === "casting" && relay.mode === "local") {
       $("castStatus").textContent += " (מצב מקומי: הטלוויזיה לא תראה ציור עד שיוגדר Firebase)";
     }
+    if (state === "ready" || state === "no-devices") { castSince = 0; reconnects = 0; }  // session over
+    scheduleRecast();
   },
 });
 $("resend").onclick = () => castCtl.resend();
+
+// Timed reconnect: while casting, re-send the TV page every N minutes. The TV page reloads
+// (drawing comes back from Firebase) and shows "reconnected #n" for a few seconds.
+function scheduleRecast() {
+  const min = Number($("recast").value);
+  const on = min > 0 && castCtl && castCtl.isCasting();
+  if (!on) { recastAt = 0; clearInterval(recastTick); recastTick = null; $("recastIn").hidden = true; return; }
+  if (!recastAt) recastAt = Date.now() + min * 60000;
+  if (recastTick) return;
+  $("recastIn").hidden = false;
+  recastTick = setInterval(() => {
+    const left = recastAt - Date.now();
+    $("recastIn").textContent = "🔄 חיבור מחדש בעוד " + mmss(left);
+    if (left <= 0) {
+      reconnects++;
+      recastAt = Date.now() + Number($("recast").value) * 60000;
+      castCtl.resend();
+    }
+  }, 500);
+}
 
 // ---- Drawing (Phase 0: one brush, a few colours) ----
 const pad = $("pad"), stage = $("stage");
