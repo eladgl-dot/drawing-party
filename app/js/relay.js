@@ -1,6 +1,6 @@
 // Live relay between the tablet (role "tablet") and the TV page (role "viewer").
 // Same interface for both back ends:
-//   relay.send(msg)           tablet only: {type:"start",id,c,w} | {type:"pts",id,p:[x,y,...],t} | {type:"clear"}
+//   relay.send(msg)           tablet only: drawing operations, see ops.js
 //   relay.onMessage(cb)       viewer: called for every message, in order (also for old ones on connect)
 //   relay.now()               server-synced clock in ms (for lag measurement)
 //   relay.mode                "firebase" | "local"
@@ -70,12 +70,9 @@ async function firebaseRelay({ sessionId, role, firebaseConfig }) {
     mode: "firebase",
     sessionId,
     uid,
-    async send(msg) {
-      if (msg.type === "clear") {
-        await db.remove(liveRef);          // old strokes are no longer needed
-      }
-      return db.push(liveRef, msg);        // viewer sees "clear" in order with the rest
-    },
+    // History is kept (a "clear" can be undone, a reconnecting TV replays everything).
+    // Phase 3 gives each turn its own path, so the list stays short.
+    send: (msg) => db.push(liveRef, msg),
     onMessage: (cb) => subs.push(cb),
     now: () => Date.now() + offset,
   };

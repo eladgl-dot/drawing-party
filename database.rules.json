@@ -11,7 +11,7 @@
         "live": {
           ".write": "auth != null && root.child('sessions').child($sid).child('owner').val() === auth.uid",
           "$msg": {
-            ".validate": "newData.child('type').isString() && (newData.child('type').val() === 'start' || newData.child('type').val() === 'pts' || newData.child('type').val() === 'clear')"
+            ".validate": "newData.child('type').isString() && newData.child('type').val().matches(/^(start|pts|shape|fill|bg|del|undo|clear)$/) && (!newData.child('runs').exists() || (newData.child('runs').isString() && newData.child('runs').val().length < 400000))"
           }
         },
         "state": {

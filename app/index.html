@@ -3,56 +3,89 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#141526">
-<title>מסיבת ציורים – בדיקת שידור</title>
+<meta name="theme-color" content="#0f1020">
+<title>מסיבת ציורים</title>
 <link rel="preconnect" href="https://fonts.gstatic.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#141526;--card:#1e2036;--line:#2f3252;--ink:#eceaff;--muted:#9a9dc0;--accent:#9b84ff;--ok:#22b573;--bad:#ff5a5f}
+  :root{--bg:#0f1020;--card:#1e2036;--card2:#2a2d4b;--line:#2f3252;--ink:#eceaff;--muted:#9a9dc0;--accent:#9b84ff;--ok:#22b573;--bad:#ff5a5f}
   *{box-sizing:border-box} [hidden]{display:none !important}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Rubik,system-ui,sans-serif;overflow:hidden;
-    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-  body{display:flex;flex-direction:column}
-  header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:2px solid var(--line);flex-wrap:wrap}
-  .logo{font-weight:800;font-size:20px} .logo span{color:var(--accent)}
-  .sp{flex:1}
-  .pill{padding:7px 12px;border-radius:999px;background:var(--card);border:2px solid var(--line);font-size:14px;white-space:nowrap}
-  .pill.ok{background:#123726;border-color:#1f6b45;color:#6ee7a8}
-  .pill.bad{background:#3a1d28;border-color:#7a2c3c;color:#ff9aa0}
-  .castbtn{width:52px;height:44px;border-radius:14px;background:var(--card);border:2px solid var(--line);display:grid;place-items:center;padding:8px 10px}
-  google-cast-launcher{display:block;width:30px;height:26px;--disconnected-color:#eceaff;--connected-color:#6ee7a8;cursor:pointer}
-  button{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px 14px;font-weight:700;cursor:pointer}
-  button:active{transform:translateY(1px)}
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  button{font:inherit;color:inherit;cursor:pointer}
+  #stage{position:fixed;inset:0}
+  #pad{position:absolute;touch-action:none;background:#fff}
+  .hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#b8b6cc;font-size:22px;pointer-events:none;text-align:center}
+
+  /* floating buttons */
+  .fab{position:fixed;width:58px;height:58px;border-radius:18px;background:var(--card);border:2px solid var(--line);
+    display:grid;place-items:center;font-size:26px;box-shadow:0 4px 14px #0005;z-index:5;padding:0}
+  .fab:active,.act:active{transform:translateY(1px)}
+  #toolsBtn{top:12px;right:12px}
+  #toolsBtn .sw{position:absolute;bottom:5px;left:5px;width:16px;height:16px;border-radius:50%;border:2px solid #fff}
+  .corner{position:fixed;top:12px;left:12px;display:flex;gap:8px;z-index:5;align-items:center}
+  .corner .fab{position:static}
+  google-cast-launcher{display:block;width:30px;height:26px;--disconnected-color:#eceaff;--connected-color:#6ee7a8}
+  .tvpill{padding:6px 12px;border-radius:999px;background:#1e2036e6;border:2px solid var(--line);font-size:14px;white-space:nowrap}
+  .tvpill.ok{background:#123726e6;border-color:#1f6b45;color:#6ee7a8}
+  .side{position:fixed;bottom:12px;display:flex;gap:8px;z-index:5}
+  .side.r{right:12px} .side.l{left:12px}
+  .act{height:58px;padding:0 18px;border-radius:18px;background:var(--card);border:2px solid var(--line);
+    display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;box-shadow:0 4px 14px #0005}
+  .act:disabled{opacity:.45}
+  #zoomBadge{height:40px;font-size:15px;padding:0 14px;border-radius:999px}
+
+  /* pop-ups */
+  .pop{position:fixed;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:14px;z-index:6;box-shadow:0 14px 40px #0008}
+  #toolsPop{top:80px;right:12px;width:316px;max-height:calc(100vh - 96px);overflow:auto}
+  .pop h4{margin:6px 0 8px;font-size:12px;color:var(--muted);font-weight:500}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .t{aspect-ratio:1;border-radius:14px;background:var(--card2);border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;gap:2px}
+  .t small{font-size:10px;color:var(--muted)}
+  .t.on{background:var(--accent)} .t.on small{color:#fff}
+  .colors{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+  .c{aspect-ratio:1;border-radius:50%;border:2px solid #ffffff55;padding:0}
+  .c.on{outline:3px solid var(--accent);outline-offset:2px;border-color:#fff}
+  .c.custom{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative;overflow:hidden}
+  .c.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+  .wrow{display:flex;align-items:center;gap:10px}
+  input[type=range]{flex:1;accent-color:var(--accent);height:28px}
+  .dotbox{width:48px;height:48px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none}
+  #widthDot{border-radius:50%;background:#1f2140}
+  .shapes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .shapes button{height:42px;border-radius:12px;background:var(--card2);border:0;font-size:20px}
+  .shapes button.on{background:#3a3270;outline:2px solid var(--accent)}
+  .wide{width:100%;margin-top:12px;height:44px;border-radius:14px;background:var(--card2);border:0;font-weight:700}
+  #setPop{top:80px;left:12px;width:340px;font-size:14px;display:flex;flex-direction:column;gap:10px}
+  #setPop label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  select{font:inherit;font-size:14px;color:var(--ink);background:var(--card2);border:0;border-radius:10px;padding:7px 8px}
+  .pill{padding:5px 10px;border-radius:999px;background:var(--card2);font-size:13px}
+  .pill.ok{background:#123726;color:#6ee7a8} .pill.bad{background:#3a1d28;color:#ff9aa0}
   a{color:var(--accent)}
-  #stage{flex:1;position:relative;min-height:0;background:#0f1020}
-  #pad{position:absolute;background:#fff;touch-action:none;border-radius:4px}
-  .colors{position:absolute;bottom:12px;right:12px;display:flex;gap:8px;z-index:2}
-  .colors i{width:40px;height:40px;border-radius:50%;border:3px solid #ffffff55;display:block}
-  .colors i.on{border-color:#fff;outline:3px solid var(--accent)}
-  .tools{position:absolute;bottom:12px;left:12px;display:flex;gap:8px;z-index:2}
-  .hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#b8b6cc;font-size:22px;pointer-events:none}
-  .note{font-size:13px;color:var(--muted)}
-  select{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px 8px;margin-inline-start:4px}
+  .muted{color:var(--muted);font-size:12px}
 </style>
 </head>
 <body>
-<header>
-  <div class="logo">🎨 מסיבת <span>ציורים</span></div>
-  <span class="note">בדיקת שידור (שלב 0)</span>
-  <div class="sp"></div>
-  <span class="pill" id="mode">…</span>
-  <span class="pill" id="sid" title="מזהה המשחק של המכשיר הזה">…</span>
-  <span class="pill" id="castStatus">טוען Cast…</span>
-  <div class="castbtn" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
-  <button id="resend" hidden>שלח שוב לטלוויזיה</button>
-  <label class="note">טלוויזיה
+<div id="stage"><canvas id="pad"></canvas></div>
+<div class="hint" id="hint">ציירו כאן – הציור יופיע בטלוויזיה</div>
+
+<!-- top-left: Cast + test settings -->
+<div class="corner">
+  <div class="fab" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
+  <button class="fab" id="setBtn" title="הגדרות בדיקה">⚙️</button>
+  <span class="tvpill" id="tvPill">📺 לא משודר</span>
+</div>
+<div class="pop" id="setPop" hidden>
+  <div><span class="pill" id="mode">…</span> <span class="pill" id="sid">…</span></div>
+  <div><span class="pill" id="castStatus">טוען Cast…</span></div>
+  <label>טלוויזיה
     <select id="tvMode">
-      <option value="direct">ישיר + ללא כיבוי (ניסוי)</option>
-      <option value="awake">ישיר + וידאו שקט (ניסוי 2)</option>
+      <option value="awake">ישיר + וידאו שקט (מומלץ)</option>
+      <option value="direct">ישיר + ללא כיבוי</option>
       <option value="frame">בתוך DashCast</option>
     </select>
   </label>
-  <label class="note">חיבור מחדש
+  <label>חיבור מחדש
     <select id="recast">
       <option value="0">כבוי</option>
       <option value="2">כל 2 דק׳ (בדיקה)</option>
@@ -60,42 +93,58 @@
     </select>
   </label>
   <span class="pill" id="recastIn" hidden></span>
-  <a id="viewerLink" target="_blank" class="note">פתח מסך טלוויזיה בדפדפן</a>
-</header>
-<div id="stage">
-  <canvas id="pad"></canvas>
-  <div class="hint" id="hint">ציירו כאן – הציור יופיע בטלוויזיה</div>
-  <div class="colors" id="colors"></div>
-  <div class="tools"><button id="clear">🗑️ נקה</button></div>
+  <button class="wide" id="resend" hidden>שלח שוב לטלוויזיה</button>
+  <a id="viewerLink" target="_blank">פתח מסך טלוויזיה בדפדפן</a>
+  <span class="muted">הגדרות זמניות לבדיקה (שלב 1)</span>
 </div>
+
+<!-- top-right: tools -->
+<button class="fab" id="toolsBtn" title="כלים"><span id="toolIcon">🖌️</span><span class="sw" id="toolColor"></span></button>
+<div class="pop" id="toolsPop" hidden>
+  <h4>כלי</h4>
+  <div class="grid" id="toolGrid">
+    <button class="t" data-tool="brush">🖌️<small>מכחול</small></button>
+    <button class="t" data-tool="erase">🧽<small>מחק</small></button>
+    <button class="t" data-tool="strokeErase">✂️<small>מחק קו</small></button>
+    <button class="t" data-tool="fill">🪣<small>דלי</small></button>
+    <button class="t" data-tool="shape">🔷<small>צורות</small></button>
+  </div>
+  <div id="shapeRow" hidden>
+    <h4>צורה</h4>
+    <div class="shapes" id="shapes">
+      <button data-shape="line" title="קו">╱</button>
+      <button data-shape="ellipse" title="עיגול">◯</button>
+      <button data-shape="rect" title="מלבן">▭</button>
+      <button data-shape="tri" title="משולש">△</button>
+    </div>
+  </div>
+  <h4>צבע</h4>
+  <div class="colors" id="colors"></div>
+  <h4 id="widthLabel">עובי</h4>
+  <div class="wrow"><input type="range" id="width" min="1" max="30"><div class="dotbox"><span id="widthDot"></span></div></div>
+  <button class="wide" id="bgBtn">🖼️ צבע הרקע = הצבע הנבחר</button>
+</div>
+
+<!-- bottom -->
+<div class="side r">
+  <button class="act" id="undo" disabled>↶ בטל</button>
+  <button class="act" id="clear">🗑️ נקה</button>
+</div>
+<div class="side l"><button class="act" id="zoomBadge" hidden title="חזרה לגודל רגיל">🔍 ×1.0</button></div>
 
 <script type="module">
 import { firebaseConfig, CAST_APP_ID, CAST_NAMESPACE } from "./config.js";
-import { getOrCreateSessionId, makeSessionId, fitCanvas, normPoint, flatten, viewerUrl, mmss } from "./js/core.js";
+import { getOrCreateSessionId, makeSessionId, fitCanvas, flatten, viewerUrl, mmss } from "./js/core.js";
 import { createRelay } from "./js/relay.js";
-import { createRenderer } from "./js/render.js";
+import { createBoard } from "./js/board.js";
 import { initCast } from "./js/cast.js";
+import { floodFill, dilate, encodeRuns } from "./js/fill.js";
+import { hitItem, MODEL_W, MODEL_H } from "./js/geom.js";
 
 const $ = (id) => document.getElementById(id);
+
+// ================= session + relay =================
 let sessionId = getOrCreateSessionId(localStorage);
-const base = new URL("./", location.href).href;
-// castSince: when this casting run started (TV shows uptime from it); reconnects: timed re-sends so far.
-let castSince = 0, reconnects = 0;
-let recastAt = 0, recastTick = null;          // timed reconnect state (see scheduleRecast)
-const tvUrl = () => viewerUrl(base, sessionId, {
-  local: relay && relay.mode === "local", since: castSince, r: reconnects, awake: $("tvMode").value === "awake",
-});
-
-// Test settings, remembered on this tablet.
-for (const [id, def] of [["tvMode", "awake"], ["recast", "0"]]) {
-  $(id).value = localStorage.getItem("dp." + id) || def;
-  $(id).onchange = () => {
-    localStorage.setItem("dp." + id, $(id).value);
-    recastAt = 0; clearInterval(recastTick); recastTick = null;   // restart the countdown
-    scheduleRecast();
-  };
-}
-
 let relay;
 try {
   relay = await createRelay({ sessionId, role: "tablet", firebaseConfig });
@@ -105,17 +154,242 @@ try {
     localStorage.setItem("dp.sessionId", sessionId);
     relay = await createRelay({ sessionId, role: "tablet", firebaseConfig });
   } else {
-    $("mode").textContent = "שגיאת חיבור: " + (e.code || e.message);
-    $("mode").className = "pill bad";
+    $("hint").textContent = "שגיאת חיבור: " + (e.code || e.message);
     throw e;
   }
 }
 $("mode").textContent = relay.mode === "firebase" ? "☁️ Firebase" : "💻 מצב מקומי";
 $("mode").className = "pill " + (relay.mode === "firebase" ? "ok" : "");
 $("sid").textContent = "משחק " + sessionId;
+
+// ================= board =================
+const pad = $("pad"), board = createBoard(pad);
+function layout() {
+  const r = fitCanvas(innerWidth, innerHeight);
+  Object.assign(pad.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+  board.resize();
+}
+layout();
+addEventListener("resize", layout);
+
+const mine = [];                                   // ids of my ops, for undo
+const newId = () => sessionId + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function emit(msg, undoable = true) {
+  board.apply(msg);
+  relay.send(msg);
+  if (undoable && msg.id) mine.push(msg.id);
+  $("undo").disabled = !nextUndo();
+  $("hint").hidden = true;
+}
+const nextUndo = () => [...mine].reverse().find((id) => !board.model.isUndone(id));
+
+// ================= tools state + pop-up =================
+const PALETTE = ["#1f2140", "#ffffff", "#9aa0a6", "#8b5a2b", "#ff5a5f", "#ff9f1c", "#ffd23f",
+                 "#22b573", "#00c2c7", "#2d9cff", "#7b5cff", "#ff77c8", "#000000"];
+const ICON = { brush: "🖌️", erase: "🧽", strokeErase: "✂️", fill: "🪣", shape: "🔷" };
+const st = { tool: "brush", color: PALETTE[0], brushN: 4, eraseN: 16, shape: "ellipse" };
+const widthOf = (n) => n * 0.0015;                 // slider 1..30 → 0.15%..4.5% of the picture width
+const isEraser = () => st.tool === "erase";
+
+PALETTE.forEach((c) => {
+  const b = document.createElement("button");
+  b.className = "c"; b.style.background = c; b.dataset.c = c; b.title = c;
+  b.onclick = () => setColor(c);
+  $("colors").append(b);
+});
+const custom = document.createElement("label");
+custom.className = "c custom"; custom.title = "צבע אחר";
+custom.innerHTML = '<input type="color" id="customColor" value="#ff5a5f">';
+$("colors").append(custom);
+$("customColor").oninput = (e) => setColor(e.target.value);
+
+function setColor(c) { st.color = c; refresh(); }
+function setTool(t) { st.tool = t; refresh(); }
+$("toolGrid").onclick = (e) => { const b = e.target.closest("[data-tool]"); if (b) setTool(b.dataset.tool); };
+$("shapes").onclick = (e) => { const b = e.target.closest("[data-shape]"); if (b) { st.shape = b.dataset.shape; refresh(); } };
+$("width").oninput = (e) => { st[isEraser() ? "eraseN" : "brushN"] = Number(e.target.value); refresh(); };
+$("bgBtn").onclick = () => { emit({ type: "bg", id: newId(), c: st.color }); closePops(); };
+
+function refresh() {
+  for (const b of $("toolGrid").children) b.classList.toggle("on", b.dataset.tool === st.tool);
+  for (const b of $("shapes").children) b.classList.toggle("on", b.dataset.shape === st.shape);
+  for (const b of $("colors").querySelectorAll("button")) b.classList.toggle("on", b.dataset.c === st.color);
+  custom.classList.toggle("on", !PALETTE.includes(st.color));
+  $("shapeRow").hidden = st.tool !== "shape";
+  const usesWidth = st.tool === "brush" || st.tool === "erase" || st.tool === "shape";
+  $("width").disabled = !usesWidth;
+  const n = isEraser() ? st.eraseN : st.brushN;
+  $("width").value = n;
+  $("widthLabel").textContent = isEraser() ? "גודל המחק" : "עובי";
+  const px = Math.max(3, Math.min(44, widthOf(n) * pad.getBoundingClientRect().width));
+  Object.assign($("widthDot").style, { width: px + "px", height: px + "px", background: isEraser() ? "#ccc" : st.color,
+    outline: st.color.toLowerCase() === "#ffffff" && !isEraser() ? "1px solid #999" : "none" });
+  $("toolIcon").textContent = ICON[st.tool];
+  $("toolColor").style.background = st.color;
+}
+refresh();
+
+function closePops() { $("toolsPop").hidden = true; $("setPop").hidden = true; }
+$("toolsBtn").onclick = () => { const open = $("toolsPop").hidden; closePops(); $("toolsPop").hidden = !open; refresh(); };
+$("setBtn").onclick = () => { const open = $("setPop").hidden; closePops(); $("setPop").hidden = !open; };
+// Tap outside a pop-up closes it (and that tap does not draw).
+let swallow = false;
+document.addEventListener("pointerdown", (e) => {
+  const inside = e.target.closest(".pop, #toolsBtn, #setBtn");
+  if (!inside && (!$("toolsPop").hidden || !$("setPop").hidden)) { closePops(); swallow = e.target === pad; }
+}, true);
+
+// ================= undo / clear / zoom badge =================
+$("undo").onclick = () => {
+  const id = nextUndo();
+  if (!id) return;
+  board.apply({ type: "undo", target: id });
+  relay.send({ type: "undo", target: id });
+  $("undo").disabled = !nextUndo();
+};
+$("clear").onclick = () => { if (confirm("לנקות את כל הציור?")) emit({ type: "clear", id: newId() }); };
+$("zoomBadge").onclick = () => { board.resetView(); showZoom(); };
+const showZoom = () => {
+  $("zoomBadge").hidden = board.view.s <= 1.01;
+  $("zoomBadge").textContent = "🔍 ⁦×" + board.view.s.toFixed(1) + "⁩";
+};
+
+// ================= drawing gestures =================
+const pointers = new Map();          // pointerId → {x, y} client px
+let gesture = null;                  // {kind:"stroke"|"erase-hit"|"shape", ...}
+let pinch = null, pinched = false;
+let pending = [], flushTimer = null;
+
+function flush() {
+  if (!gesture || gesture.kind !== "stroke" || !pending.length) return;
+  emit({ type: "pts", id: gesture.id, p: flatten(pending), t: relay.now() }, false);
+  pending = [];
+}
+function cancelGesture() {
+  if (!gesture) return;
+  if (gesture.kind === "stroke") {
+    clearInterval(flushTimer); pending = [];
+    board.apply({ type: "undo", target: gesture.id });
+    relay.send({ type: "undo", target: gesture.id });
+  }
+  board.setPreview(null);
+  gesture = null;
+}
+
+function strokeEraseAt(x, y) {
+  const tol = 14 / board.view.s;
+  const items = board.model.visible();
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (hitItem(items[i], x, y, tol)) { emit({ type: "del", id: newId(), target: items[i].id }); return; }
+  }
+}
+
+function fillAt(x, y) {
+  const px = board.pixels();
+  let mask = floodFill(px, MODEL_W, MODEL_H, x * MODEL_W, y * MODEL_H);
+  if (!mask.some((v) => v)) return;
+  mask = dilate(mask, MODEL_W, MODEL_H);
+  emit({ type: "fill", id: newId(), c: st.color, runs: encodeRuns(mask, MODEL_W, MODEL_H) });
+}
+
+pad.addEventListener("pointerdown", (e) => {
+  try { pad.setPointerCapture(e.pointerId); } catch {}
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (swallow) return;
+  if (pointers.size === 2) {                       // second finger: zoom/pan, drop the first finger's drawing
+    cancelGesture();
+    const [a, b] = [...pointers.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ...board.view };
+    pinched = true;
+    return;
+  }
+  if (pointers.size > 2 || pinched) return;
+  const [x, y] = board.toNorm(e.clientX, e.clientY);
+  if (st.tool === "brush" || st.tool === "erase") {
+    gesture = { kind: "stroke", id: newId() };
+    emit({ type: "start", id: gesture.id, tool: st.tool, c: st.color, w: widthOf(isEraser() ? st.eraseN : st.brushN) });
+    pending = [[x, y]];
+    flush();
+    flushTimer = setInterval(flush, 40);
+  } else if (st.tool === "strokeErase") {
+    gesture = { kind: "erase-hit" };
+    strokeEraseAt(x, y);
+  } else if (st.tool === "shape") {
+    gesture = { kind: "shape", a: [x, y, x, y] };
+  } else if (st.tool === "fill") {
+    fillAt(x, y);
+  }
+});
+
+pad.addEventListener("pointermove", (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const s = Math.min(4, Math.max(1, pinch.s * (d / pinch.d)));
+    const r = pad.getBoundingClientRect();
+    // keep the picture point that was under the fingers' midpoint under it
+    const ux = (pinch.mx - r.left - pinch.ox) / pinch.s, uy = (pinch.my - r.top - pinch.oy) / pinch.s;
+    board.setView(s, mx - r.left - ux * s, my - r.top - uy * s);
+    showZoom();
+    return;
+  }
+  if (!gesture || swallow) return;
+  if (gesture.kind === "stroke") {
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of evs) pending.push(board.toNorm(ev.clientX, ev.clientY));
+  } else if (gesture.kind === "erase-hit") {
+    strokeEraseAt(...board.toNorm(e.clientX, e.clientY));
+  } else if (gesture.kind === "shape") {
+    const [x, y] = board.toNorm(e.clientX, e.clientY);
+    gesture.a = [gesture.a[0], gesture.a[1], x, y];
+    const w = widthOf(st.brushN), c = st.color, shape = st.shape, a = gesture.a;
+    board.setPreview((ctx, path) => {
+      ctx.strokeStyle = c; ctx.lineWidth = Math.max(1, w * MODEL_W); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      path(ctx, shape, a); ctx.stroke();
+    });
+  }
+});
+
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size === 0) { pinched = false; swallow = false; }
+  if (!gesture) return;
+  if (gesture.kind === "stroke") { flush(); clearInterval(flushTimer); }
+  else if (gesture.kind === "shape") {
+    board.setPreview(null);
+    const [x0, y0, x1, y1] = gesture.a;
+    if (Math.abs(x1 - x0) * MODEL_W > 4 || Math.abs(y1 - y0) * MODEL_H > 4) {
+      emit({ type: "shape", id: newId(), shape: st.shape, c: st.color, w: widthOf(st.brushN), a: gesture.a });
+    }
+  }
+  gesture = null;
+}
+pad.addEventListener("pointerup", endPointer);
+pad.addEventListener("pointercancel", (e) => { if (gesture && gesture.kind === "shape") board.setPreview(null); endPointer(e); });
+
+// ================= Cast (TV) =================
+// castSince: when this casting run started (TV shows uptime from it); reconnects: timed re-sends so far.
+let castSince = 0, reconnects = 0;
+let recastAt = 0, recastTick = null;
+const base = new URL("./", location.href).href;
+const tvUrl = () => viewerUrl(base, sessionId, {
+  local: relay.mode === "local", since: castSince, r: reconnects, awake: $("tvMode").value === "awake",
+});
 $("viewerLink").href = tvUrl();
 
-// ---- Cast ----
+for (const [id, def] of [["tvMode", "awake"], ["recast", "0"]]) {
+  $(id).value = localStorage.getItem("dp." + id) || def;
+  $(id).onchange = () => {
+    localStorage.setItem("dp." + id, $(id).value);
+    recastAt = 0; clearInterval(recastTick); recastTick = null;
+    scheduleRecast();
+    $("viewerLink").href = tvUrl();
+  };
+}
+
 const castText = {
   loading: "טוען Cast…", unavailable: "Cast לא זמין בדפדפן הזה (צריך Chrome)", "no-devices": "אין מכשירי Cast ברשת",
   ready: "מוכן לשידור", connecting: "מתחבר…", casting: "📺 משדר ל־", error: "שגיאה: ",
@@ -128,18 +402,15 @@ castCtl = initCast({
   onStatus(state, detail) {
     $("castStatus").textContent = castText[state] + (detail || "");
     $("castStatus").className = "pill " + (state === "casting" ? "ok" : state === "error" || state === "unavailable" ? "bad" : "");
+    $("tvPill").textContent = state === "casting" ? "📺 " + detail : state === "connecting" ? "📺 מתחבר…" : "📺 לא משודר";
+    $("tvPill").className = "tvpill " + (state === "casting" ? "ok" : "");
     $("resend").hidden = state !== "casting";
-    if (state === "casting" && relay.mode === "local") {
-      $("castStatus").textContent += " (מצב מקומי: הטלוויזיה לא תראה ציור עד שיוגדר Firebase)";
-    }
-    if (state === "ready" || state === "no-devices") { castSince = 0; reconnects = 0; }  // session over
+    if (state === "ready" || state === "no-devices") { castSince = 0; reconnects = 0; }
     scheduleRecast();
   },
 });
 $("resend").onclick = () => castCtl.resend();
 
-// Timed reconnect: while casting, re-send the TV page every N minutes. The TV page reloads
-// (drawing comes back from Firebase) and shows "reconnected #n" for a few seconds.
 function scheduleRecast() {
   const min = Number($("recast").value);
   const on = min > 0 && castCtl && castCtl.isCasting();
@@ -158,67 +429,12 @@ function scheduleRecast() {
   }, 500);
 }
 
-// ---- Drawing (Phase 0: one brush, a few colours) ----
-const pad = $("pad"), stage = $("stage");
-const COLORS = ["#1f2140", "#ff5a5f", "#2d9cff", "#22b573", "#ffb020", "#7b5cff"];
-let color = COLORS[0];
-const WIDTH = 0.006;                         // fraction of canvas width
-COLORS.forEach((c) => {
-  const i = document.createElement("i");
-  i.style.background = c;
-  if (c === color) i.className = "on";
-  i.onclick = () => { color = c; [...$("colors").children].forEach((x) => x.classList.toggle("on", x === i)); };
-  $("colors").append(i);
-});
-
-let rect;
-function layout() {
-  const box = stage.getBoundingClientRect();
-  rect = fitCanvas(box.width, box.height);
-  Object.assign(pad.style, { left: rect.x + "px", top: rect.y + "px", width: rect.w + "px", height: rect.h + "px" });
-  renderer && renderer.size();
-}
-let renderer = null;
-layout();
-renderer = createRenderer(pad);
-window.addEventListener("resize", layout);
-
-let current = null, pending = [], flushTimer = null;
-function emit(msg) { renderer.apply(msg); relay.send(msg); }
-function flush() {
-  if (!current || !pending.length) return;
-  emit({ type: "pts", id: current, p: flatten(pending), t: relay.now() });
-  pending = [];
-}
-pad.addEventListener("pointerdown", (e) => {
-  if (current) return;                        // one finger draws
-  pad.setPointerCapture(e.pointerId);
-  $("hint").hidden = true;
-  current = relay.sessionId + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  emit({ type: "start", id: current, c: color, w: WIDTH });
-  const r = pad.getBoundingClientRect();
-  pending = [normPoint(e.clientX, e.clientY, { x: r.left, y: r.top, w: r.width, h: r.height })];
-  flush();
-  flushTimer = setInterval(flush, 40);        // ~25 small messages per second while drawing
-});
-pad.addEventListener("pointermove", (e) => {
-  if (!current) return;
-  const r = pad.getBoundingClientRect();
-  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-  for (const ev of evs) pending.push(normPoint(ev.clientX, ev.clientY, { x: r.left, y: r.top, w: r.width, h: r.height }));
-});
-const end = () => { if (!current) return; flush(); clearInterval(flushTimer); current = null; };
-pad.addEventListener("pointerup", end);
-pad.addEventListener("pointercancel", end);
-
-$("clear").onclick = () => { if (confirm("לנקות את כל הציור?")) { emit({ type: "clear" }); $("hint").hidden = false; } };
-
-// Keep the screen awake while this page is open (where supported).
+// Keep the tablet screen awake while this page is open (where supported).
 async function wake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
 wake();
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && wake());
 
-window.__dp = { relay, sessionId };           // for tests
+window.__dp = { relay, sessionId, board, st, setTool, setColor };   // for tests
 </script>
 </body>
 </html>

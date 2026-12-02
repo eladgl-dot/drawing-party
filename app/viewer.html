@@ -39,7 +39,7 @@
 import { firebaseConfig } from "./config.js";
 import { isValidSessionId, fitCanvas } from "./js/core.js";
 import { createRelay } from "./js/relay.js";
-import { createRenderer } from "./js/render.js";
+import { createBoard } from "./js/board.js";
 
 const $ = (id) => document.getElementById(id);
 const sid = new URLSearchParams(location.search).get("s");
@@ -53,10 +53,11 @@ let renderer = null;
 function layout() {
   const r = fitCanvas(innerWidth, innerHeight);
   Object.assign(board.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
-  renderer && renderer.size();
+  renderer && renderer.resize();
 }
 layout();
-renderer = createRenderer(board);
+renderer = createBoard(board);
+renderer.resize();
 addEventListener("resize", layout);
 
 // Uptime since the first cast (kept across timed reconnects via &since=), plus reconnect count.
@@ -156,7 +157,7 @@ relay.onMessage((msg) => {
     }
   }
 });
-window.__dp = { relay, lags };
+window.__dp = { relay, lags, board: renderer };
 </script>
 </body>
 </html>
