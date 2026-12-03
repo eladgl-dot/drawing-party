@@ -13,6 +13,7 @@ const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} $
 
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
+await ctx.addInitScript(() => localStorage.setItem("dp.howtoSeen", "1"));   // no first-visit pop-up in tests
 const errors = [];
 function watchErrors(p, tag) {
   p.on("pageerror", (e) => errors.push(tag + " pageerror: " + e.message));
@@ -68,7 +69,7 @@ const shot = (p, name) => p.screenshot({ path: `${OUT}/${name}.png` });
 await tab.click("[data-act=start]");
 await tv.waitForSelector("#scrPass", { state: "visible", timeout: 4000 });
 ok("tablet pass screen names the drawer", (await tab.textContent("#gPassWho")) === "אבא");
-ok("TV pass screen names the drawer", (await tv.textContent("#passWho")) === "אבא");
+ok("TV pass screen names the drawer", plain(await tv.textContent("#passWho")) === "אבא");
 await shot(tab, "p3-tablet-pass");
 
 await tab.click("#gReady");
@@ -163,7 +164,7 @@ await shot(tab, "p3-tablet-between");
 // ---------- turn 2: the timer runs out ----------
 await tab.click("#gContinue");
 await tv.waitForSelector("#scrPass", { state: "visible", timeout: 3000 });
-ok("next drawer is the other team's player", (await tv.textContent("#passWho")) === "נועה");
+ok("next drawer is the other team's player", plain(await tv.textContent("#passWho")) === "נועה");
 await tab.click("#gReady");
 await tab.waitForSelector("#gCount", { state: "hidden", timeout: 6000 });
 const w2 = await words();

@@ -133,4 +133,7 @@ export function standings(run) {
 }
 
 /** Turn length: the age group's seconds per word × words in the turn (60 s per word when unset). */
+/** After a turn: cheer when every word was guessed (or the one word of a single-word turn), else the buzzer. */
+export const cheersFor = (points, count) => points > 0 && (points === count || count === 1);
+
 export const turnSeconds = (perWord, count) => (perWord || 60) * Math.max(1, count || 1);

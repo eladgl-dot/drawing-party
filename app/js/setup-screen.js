@@ -23,6 +23,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
   root.innerHTML = `
     <header>
       <div class="logo">🎨 מסיבת <span>ציורים</span></div>
+      <button class="howbig" data-act="how" id="sHow" title="הסבר קצר על המשחק">❔ איך משחקים?</button>
       <div class="sp"></div>
       <span class="tvpill tv-sync">📺 לא משודר</span>
       <div class="hbtn" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
@@ -164,6 +165,8 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
   $("sTeams").addEventListener("pointerup", (e) => endDrag(e, false));
   $("sTeams").addEventListener("pointercancel", (e) => endDrag(e, true));
 
+  $("sHow").onclick = () => onHowto();
+
   // ---------- game options ----------
   $("sGame").onclick = (e) => {
     const b = e.target.closest("[data-act]");
@@ -175,7 +178,6 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
     else if (a === "cMinus") n.cycles = Math.max(1, n.cycles - 1);
     else if (a === "cPlus") n.cycles = Math.min(10, n.cycles + 1);
     else if (a === "crazy") n.crazy = !n.crazy;
-    else if (a === "how") { onHowto(); return; }
     else if (a === "start") {
       const r = canStart(s);
       if (!r.ok) { root.querySelector("#sStartErr").textContent = START_ERR[r.reason]; return; }
@@ -299,8 +301,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       <div class="row">סבבים <div class="stepper"><button data-act="cMinus">−</button><span>${s.cycles}</span><button data-act="cPlus">+</button></div></div>
       <div class="row crazy">🤪 מצב מטורף <button class="switch" role="switch" data-act="crazy" aria-checked="${s.crazy}"></button></div>
       <div class="err" id="sStartErr" style="margin-top:8px"></div>
-      <button class="start" data-act="start">▶ מתחילים!</button>
-      <button class="how" data-act="how">❔ איך משחקים?</button>`;
+      <button class="start" data-act="start">▶ מתחילים!</button>`;
     main.scrollTop = top;
   }
 

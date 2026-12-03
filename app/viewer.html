@@ -41,11 +41,17 @@
 
   /* full screens */
   .scr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;z-index:10;background:var(--bg)}
-  .scr b.big{font-size:8vh;font-weight:800}
-  .scr span{font-size:4.2vh;color:var(--muted)}
+  .scr b.big{font-size:12vh;font-weight:800;line-height:1.1}
+  .scr span{font-size:6vh;color:var(--muted)}
   #scrCount,#scrPass{background:var(--tc);color:#fff}
   #scrCount span,#scrPass span{color:#fff;opacity:.9}
-  #scrCount b{font-size:30vh;line-height:1}
+  #scrCount b{font-size:52vh;line-height:.9}
+  /* direct talk to the players (owner answer 24B): as large as fits – .fit text is sized by fitText() */
+  .fit{display:block;max-width:94vw;white-space:nowrap;line-height:1.05;font-weight:800}
+  #passTop{font-size:9vh;font-weight:700}
+  #passSub{font-size:6vh}
+  #scrPause b.big{font-size:20vh}
+  #pauseScores{font-size:6.5vh;font-weight:700}
   .split{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1.25fr;z-index:10;background:var(--bg)}
   .split .info{padding:5vh 3vw;display:flex;flex-direction:column;gap:2.4vh}
   .split h2{margin:0;font-size:6.5vh}
@@ -53,7 +59,8 @@
   .bar{display:flex;align-items:center;gap:1.2vw;font-size:3.9vh;font-weight:700;margin:1vh 0}
   .bar>span{width:16vh;flex:none;text-align:start}
   .bar .fill{height:6vh;border-radius:1.6vh;display:flex;align-items:center;padding:0 1.2vw;font-size:4.4vh;font-weight:800;color:#fff;min-width:6vh}
-  .next{margin-top:auto;font-size:3.6vh;color:var(--muted)}
+  .next{margin-top:auto;font-size:5.5vh;color:var(--ink);font-weight:700;line-height:1.2}
+  .next b{font-size:9vh;display:block;line-height:1.1}
   .replay{background:#fff;position:relative;border-inline-end:3px solid var(--line);display:flex;align-items:center;justify-content:center}
   #replayCv{width:100%;aspect-ratio:16/9;display:block}
   .replay .ff{position:absolute;top:2vh;left:1.5vw;background:#ff5a5f;color:#fff;border-radius:1.4vh;padding:.6vh 1.2vw;font-size:3.6vh;font-weight:800;
@@ -73,8 +80,8 @@
   .thumbs .miss{opacity:.5;text-decoration:line-through}
   #scrWin{background:radial-gradient(circle at 50% 40%,#fff3d6,var(--bg) 70%)}
   body.dark #scrWin{background:radial-gradient(circle at 50% 40%,#3b2c8a,var(--bg) 70%)}
-  #scrWin .trophy{font-size:16vh}
-  #scrWin h2{font-size:9vh;margin:0}
+  #scrWin .trophy{font-size:22vh;line-height:1}
+  #scrWin h2{margin:0}
   #winBars{width:60vw}
 </style>
 </head>
@@ -90,8 +97,8 @@
 <div class="cat" id="hCat" hidden></div>
 
 <div class="scr" id="wait"><b class="big">🎨 מסיבת ציורים</b><span id="waitText">מתחבר…</span></div>
-<div class="scr" id="scrPass" hidden><span>תורו של</span><b class="big" id="passWho"></b><span id="passSub"></span></div>
-<div class="scr" id="scrCount" hidden><span id="countWho"></span><b id="countNum">3</b></div>
+<div class="scr" id="scrPass" hidden><span id="passTop">תורו של</span><b class="fit" id="passWho"></b><span id="passSub"></span></div>
+<div class="scr" id="scrCount" hidden><b class="fit" id="countWho"></b><b id="countNum">3</b></div>
 <div class="scr" id="scrPause" hidden><b class="big">⏸ הפסקה</b><span id="pauseScores"></span></div>
 <div class="split" id="scrBetween" hidden>
   <div class="info">
@@ -103,7 +110,7 @@
     <div class="ff" id="bFF">⏩ <span id="bSpeed"></span></div><div class="prog"><i id="bProg"></i></div>
     <div class="reveal" id="bReveal" hidden></div><div class="thumbs" id="bThumbs"></div></div>
 </div>
-<div class="scr" id="scrWin" hidden><div class="trophy">🏆</div><h2 id="winWho"></h2><div id="winBars"></div></div>
+<div class="scr" id="scrWin" hidden><div class="trophy">🏆</div><h2 class="fit" id="winWho"></h2><div id="winBars"></div></div>
 
 <div class="dbg" id="dbg">
   <span class="pill" id="conn">מתחבר…</span>
@@ -111,6 +118,7 @@
   <span class="pill" id="recv">מקלט: …</span>
   <span class="pill" id="awake" hidden></span>
   <span class="pill" id="ver"></span>
+  <span class="pill" id="snd">קול: –</span>
   <span class="pill" id="uptime" title="כמה זמן המסך פתוח (בדיקת שומר מסך)">פתוח 0:00</span>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -123,6 +131,8 @@ import { createBoard } from "./js/board.js";
 import { VERSION, serverVersion } from "./js/version.js";
 import { runHowto } from "./js/howto.js";
 import { replaySteps, stepsDue } from "./js/replay.js";
+import { cheersFor } from "./js/game.js";
+import { confetti, burst, createSounds } from "./js/fx.js";
 
 const $ = (id) => document.getElementById(id);
 const sid = new URLSearchParams(location.search).get("s");
@@ -236,6 +246,12 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const LIVE = new Set(["draw", "pause", "free"]);
 let S = null, curCv = null, stopWatch = null, lastFlash = null, watchedAt = 0;
+// Phase 4: sounds play on the TV (owner default 26A); each event fires once, tracked by these keys
+const sfx = createSounds(() => !S || S.sounds !== false);
+sfx.unlock();                                       // TVs usually allow sound without a tap; the pill shows if not
+setInterval(() => { $("snd").textContent = "קול: " + ({ running: "✔", suspended: "חסום", none: "–" }[sfx.state] || sfx.state); }, 2000);
+let fxFirst = true, stopConfetti = () => {};          // first state after a (re)load: remember, don't replay effects
+let fxTurn = "", fxDone = 0, fxBetween = "", fxWin = "", fxSec = -1, fxCount = -1;
 const lags = [];
 
 // Lag: time from the tablet sending a chunk to it being drawn here (server-synced clocks).
@@ -261,6 +277,14 @@ function watch(cv) {
   if (cv) stopWatch = relay.watchCanvas(cv, onOp);
 }
 
+// Largest font that keeps the text on one line inside 94% of the width, at most maxVh of the height.
+function fitText(el, maxVh) {
+  const vh = innerHeight / 100;
+  let size = maxVh * vh;
+  el.style.fontSize = size + "px";
+  const room = innerWidth * 0.94;
+  for (let i = 0; i < 4 && el.scrollWidth > room; i++) { size *= room / el.scrollWidth; el.style.fontSize = Math.floor(size) + "px"; }
+}
 const SCREENS = ["wait", "scrPass", "scrCount", "scrPause", "scrBetween", "scrWin"];
 function only(id) { for (const x of SCREENS) $(x).hidden = x !== id; }
 const scoreChips = (list) => list.map((x) => `<div class="s"><i style="background:${x.color}"></i>${esc(x.name)} ${iso(x.score)}</div>`).join("");
@@ -283,6 +307,14 @@ function showHowto(st) {
 }
 relay.onState((st) => {
   S = st;
+  if (fxFirst) {                                   // TV page (re)loaded mid-game: no repeated cheer/buzzer/confetti/flash
+    fxFirst = false;
+    fxTurn = String(st.cv || "").replace(/w\d+$/, ""); fxDone = st.done || 0;
+    if (st.result) fxBetween = st.result.words.map((w) => w.cv).join(",");
+    if (st.scr === "win") fxWin = st.rid;
+    if (st.flash) lastFlash = st.flash.n;
+  }
+  if (st.scr !== "win") stopConfetti();
   document.body.classList.toggle("dark", !!st.dark);
   if (st.team) document.body.style.setProperty("--tc", st.team.color);
   watch(LIVE.has(st.scr) ? st.cv : null);
@@ -296,12 +328,14 @@ relay.onState((st) => {
   else if (st.scr === "setup") { only("wait"); $("waitText").textContent = "מכינים את המשחק בטאבלט…"; }
   else if (st.scr === "free") only(null);
   else if (st.scr === "pass") {
-    $("passWho").textContent = st.player;
+    $("passWho").textContent = fsi(st.player);
     $("passSub").textContent = `קבוצת ${fsi(st.team.name)} · סבב ${iso(st.round)} מתוך ${iso(st.rounds)}`;
     only("scrPass");
+    fitText($("passWho"), 34);
   } else if (st.scr === "count") {
     $("countWho").textContent = fsi(st.player) + ", מתכוננים…";
     only("scrCount");
+    fitText($("countWho"), 13);
     countTick();
   } else if (live) {
     $("hTeam").innerHTML = `<bdi>${esc(st.player)}</bdi> מצייר <small>· <bdi>${esc(st.team.name)}</bdi></small>`;
@@ -312,12 +346,28 @@ relay.onState((st) => {
     $("hCat").textContent = "קטגוריה: " + (st.cat || "");
     $("pauseScores").textContent = st.scores.map((x) => `${fsi(x.name)} ${iso(x.score)}`).join(" · ");
     only(st.scr === "pause" ? "scrPause" : null);
+    const turnKey = String(st.cv || "").replace(/w\d+$/, "");
+    if (turnKey !== fxTurn) { fxTurn = turnKey; fxDone = st.done || 0; }
+    else if ((st.done || 0) > fxDone) {             // a word of a multi-word turn was guessed
+      fxDone = st.done;
+      burst("✔ ניחשו!", { color: "#22b573", size: "20vh" });
+      sfx.play("cheer");
+    }
     if (!st.flash) lastFlash = null;               // the tablet starts counting again each turn
     else if (st.flash.n !== lastFlash) {
       lastFlash = st.flash.n;
-      if (relay.now() - st.flash.at < 3000) showFlash(st.flash.k);
+      if (relay.now() - st.flash.at < 3000) { showFlash(st.flash.k); sfx.play(st.flash.k); }
     }
-  } else if (st.scr === "between") showBetween(st);
+  } else if (st.scr === "between") {
+    showBetween(st);
+    const key = st.result.words.map((w) => w.cv).join(",");
+    if (key !== fxBetween) {
+      fxBetween = key;
+      const r = st.result;
+      if (cheersFor(r.points, r.words.length)) { burst("✔ ניחשו!", { size: "20vh" }); sfx.play("cheer"); }
+      else sfx.play("buzzer");                       // time ran out (or the turn was ended) with words left
+    }
+  }
   else if (st.scr === "win") {
     const names = st.winners.map((x) => x.name);
     const solo = st.scores.length === 1;
@@ -326,6 +376,8 @@ relay.onState((st) => {
     $("winWho").style.color = names.length > 1 || solo ? "" : st.winners[0].color;
     $("winBars").innerHTML = bars(st.scores);
     only("scrWin");
+    fitText($("winWho"), 17);
+    if (fxWin !== st.rid) { fxWin = st.rid; stopConfetti = confetti(document.body, 9000); sfx.play("fanfare"); }
   }
   clockTick();
 });
@@ -337,8 +389,10 @@ function showFlash(k) {
 }
 
 function countTick() {
-  if (!S || S.scr !== "count") return;
-  $("countNum").textContent = Math.max(1, Math.ceil((S.goAt - relay.now()) / 1000));
+  if (!S || S.scr !== "count") { fxCount = -1; return; }
+  const n = Math.max(1, Math.ceil((S.goAt - relay.now()) / 1000));
+  $("countNum").textContent = n;
+  if (n !== fxCount) { fxCount = n; sfx.play("tick"); }
 }
 function clockTick() {
   countTick();
@@ -347,6 +401,9 @@ function clockTick() {
   $("hClock").hidden = false;
   $("hClock").textContent = iso(mmss(rem));
   $("hClock").classList.toggle("low", rem <= 10000);
+  const sec = Math.ceil(rem / 1000);                // tick in the last 10 s (not while paused)
+  if (S.scr === "draw" && sec <= 10 && sec >= 1 && sec !== fxSec) { fxSec = sec; sfx.play(sec <= 3 ? "tickLast" : "tick"); }
+  if (sec > 10) fxSec = -1;
 }
 setInterval(clockTick, 200);
 
@@ -365,7 +422,7 @@ function showBetween(st) {
   $("bTitle").textContent = n > 1 ? `✔ ${iso(r.points)} מתוך ${iso(n)} נוחשו!` : r.points ? "✔ ניחשו!" : "✖ לא ניחשו הפעם";
   $("bWho").textContent = `${fsi(st.player)} · ${fsi(st.team.name)}`;
   $("bBars").innerHTML = bars(st.scores);
-  $("bNext").innerHTML = st.next ? `הבא בתור: <b><bdi>${esc(st.next.player)}</bdi></b> (<bdi>${esc(st.next.team.name)}</bdi>)` : "זה היה התור האחרון!";
+  $("bNext").innerHTML = st.next ? `הבא בתור: <bdi>${esc(st.next.team.name)}</bdi><b style="color:${esc(st.next.team.color)}"><bdi>${esc(st.next.player)}</bdi></b>` : "זה היה התור האחרון!";
   $("bLbl").textContent = "▶ הציור של " + st.player;
   only("scrBetween");
   const key = r.words.map((w) => w.cv).join(",");
@@ -427,7 +484,7 @@ setInterval(async () => {
   if (v && v !== VERSION && VERSION !== "dev" && (!S || S.scr === "setup")) location.reload();
 }, 5 * 60000);
 
-window.__dp = { relay, lags, board: renderer, get state() { return S; }, get cv() { return curCv; }, get replay() { return replayBoard; } };
+window.__dp = { relay, lags, board: renderer, sfx, get state() { return S; }, get cv() { return curCv; }, get replay() { return replayBoard; } };
 </script>
 </body>
 </html>

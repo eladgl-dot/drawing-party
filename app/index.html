@@ -244,6 +244,21 @@ function startHowto() {
   };
 }
 let howtoWaitTv = false, howtoTvTimer = 0;         // the "no TV" question is open: a TV connecting starts it there
+
+// First visit on this device: offer "how to play" in a pop-up (owner round 6). Asked once per device.
+function welcome() {
+  try {
+    if (localStorage.getItem("dp.howtoSeen")) return;
+    localStorage.setItem("dp.howtoSeen", "1");
+  } catch { return; }                              // storage blocked: skip the offer rather than break the page
+  const ui = Object.assign(document.createElement("div"), { id: "welcomeUi", className: "hsheet" });
+  ui.innerHTML = `<div class="hbox first"><div class="hwelcome">🎨❔</div><h3>ברוכים הבאים למסיבת ציורים!</h3>
+    <p>פעם ראשונה כאן? הסבר קצר של דקה מראה איך משחקים. אפשר לראות אותו שוב בכל רגע בכפתור ❔ למעלה.</p>
+    <div class="hbtns"><button class="go" id="wYes">❔ איך משחקים?</button><button class="b2" id="wNo">אחר כך</button></div></div>`;
+  document.body.append(ui);
+  ui.querySelector("#wNo").onclick = () => ui.remove();
+  ui.querySelector("#wYes").onclick = () => { ui.remove(); startHowto(); };
+}
 let play = null;
 function showScreen(which) {
   $("setup").hidden = which !== "setup";
@@ -589,6 +604,7 @@ play = initPlay({
   getSetup: () => setupScreen.setup, updateSetup: (s) => setupScreen.update(s),
 });
 play.idle("setup");
+welcome();
 $("setBtn").hidden = !setupScreen.setup.settings.debug;
 
 // ================= version + updates =================

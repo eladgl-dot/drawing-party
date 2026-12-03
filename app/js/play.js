@@ -3,10 +3,11 @@
 // The TV state (relay.setState) never holds the secret word while a turn runs.
 import {
   newRun, pickWords, newTurn, currentWord, turnDone, guessed, skip, back, finishTurn,
-  applyResult, runOver, standings, turnsPerCycle, turnSeconds,
+  applyResult, runOver, standings, turnsPerCycle, turnSeconds, cheersFor,
 } from "./game.js";
 import { FLAME, SNOW } from "./icons.js";
 import { CATEGORIES, playingTeams, playerLabel } from "./setup.js";
+import { confetti, burst, createSounds } from "./fx.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const catLabel = (id) => (CATEGORIES.find((c) => c.id === id) || { label: "" }).label;
@@ -23,8 +24,9 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   const draw = document.getElementById("drawScreen");
   draw.insertAdjacentHTML("beforeend", `
     <div class="gtop" id="gTop" hidden>
-      <div class="gw" id="gWords"><button id="gBack" title="המילה הקודמת">▶</button><span id="gWi"></span><button id="gSkip" title="דלג למילה הבאה">◀</button></div>
+      <button class="garrow" id="gBack" title="המילה הקודמת">▶</button>
       <div class="gword" id="gWord"></div>
+      <button class="garrow" id="gSkip" title="דלג למילה הבאה">◀</button>
       <div class="gtimer" id="gTimer"></div>
     </div>
     <div class="side l" id="gActs" hidden>
@@ -86,6 +88,9 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   const cvId = (i) => `${rid}t${run.index}w${i}`;
   const scores = () => snap.teams.map((t) => ({ ...teamInfo(t.id), score: run.scores[t.id] }));
   const settings = () => getSetup().settings;
+  // Sounds: the TV plays them; the tablet only when no TV is connected (owner default 26A)
+  const sfx = createSounds(() => settings().sounds !== false && !hasTv());
+  let lastSec = -1, lastCount = -1, stopConfetti = () => {};
   function common() {
     const t = run.turns[Math.min(run.index, run.turns.length - 1)];
     return {
@@ -94,7 +99,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     };
   }
   function publish(st) {
-    lastState = JSON.parse(JSON.stringify({ ...st, dark: !!settings().tvDark, debug: !!settings().debug, t: relay.now() }));   // no undefined for Firebase
+    lastState = JSON.parse(JSON.stringify({ ...st, dark: !!settings().tvDark, debug: !!settings().debug, sounds: settings().sounds !== false, t: relay.now() }));   // no undefined for Firebase
     relay.setState(lastState);
   }
 
@@ -125,6 +130,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   function ready() {
     if (phase !== "pass") return;
+    sfx.unlock();                                 // a tap: the browser now allows sound
     if (tvLost && !noTvOk) { pause(); return; }
     const t = run.turns[run.index];
     const s = getSetup();
@@ -138,6 +144,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     phase = "count";
     setDrawUi(false);
     goAt = relay.now() + COUNT_MS;
+    lastCount = -1;
     $("gCount").style.background = common().team.color;
     $("gCountWord").textContent = count > 1 ? `${iso(count)} מילים מחכות לך` : "המילה שלך: " + currentWord(turn).w;
     only("gCount");
@@ -145,7 +152,9 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     clearInterval(tick);
     tick = setInterval(() => {
       const ms = goAt - relay.now();
-      $("gCountNum").textContent = Math.max(1, Math.ceil(ms / 1000));
+      const n = Math.max(1, Math.ceil(ms / 1000));
+      if (n !== lastCount) { lastCount = n; sfx.play("tick"); }
+      $("gCountNum").textContent = n;
       if (ms <= 0) beginDraw();
     }, 100);
   }
@@ -171,14 +180,19 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     const rem = ends - relay.now();
     $("gTimer").textContent = iso(mmss(rem));
     $("gTimer").classList.toggle("low", rem <= 10000);
+    const sec = Math.ceil(rem / 1000);
+    if (sec <= 10 && sec >= 1 && sec !== lastSec) { lastSec = sec; sfx.play(sec <= 3 ? "tickLast" : "tick"); }
+    if (sec > 10) lastSec = -1;
     if (rem <= 0) endTurn();
   }
 
   function showTurn() {
     const w = currentWord(turn), n = turn.words.length, done = turn.words.filter((x) => x.status === "guessed").length;
-    $("gWord").innerHTML = `${esc(w.w)}<small>${esc(catLabel(w.cat))}</small>`;
-    $("gWords").hidden = n < 2;
-    $("gWi").textContent = `מילה ${iso(turn.cur + 1 + " / " + n)}` + (done ? ` · ✔ ${iso(done)}` : "");
+    // multi-word: ▶ previous and ◀ next sit on each side of the word; the count goes under the word
+    const count = n > 1 ? ` · מילה ${iso(turn.cur + 1 + " / " + n)}` + (done ? ` · ✔ ${iso(done)}` : "") : "";
+    $("gWord").innerHTML = `${esc(w.w)}<small><span id="gWi">${esc(catLabel(w.cat))}${count}</span></small>`;
+    $("gBack").hidden = $("gSkip").hidden = n < 2;
+    $("gTop").classList.toggle("multi", n > 1);
     $("gTimer").hidden = !timerOn;
     $("gEnd").hidden = timerOn;
     const hc = !!settings().hotCold;
@@ -224,6 +238,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     $("gNext").textContent = over ? "זה היה התור האחרון!" : `הבא בתור: ${fsi(player(nx.playerId).name)} (${fsi(teamInfo(nx.teamId).name)})`;
     $("gContinue").textContent = over ? "🏆 לתוצאות" : "המשך";
     only("gBetween");
+    sfx.play(cheersFor(result.points, n) ? "cheer" : "buzzer");
     publish({
       scr: "between", ...before, scores: scores(),
       result: { points: result.points, words: result.words.map((x, i) => ({ w: x.w, cv: words[i].cv, ok: x.status === "guessed" })) },
@@ -249,10 +264,13 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     $("gWinWho").style.color = names.length > 1 || solo ? "" : teamInfo(st.winners[0]).color;
     bars($("gWinBars"));
     only("gWin");
+    stopConfetti = confetti(document.body, 7000);
+    sfx.play("fanfare");
     publish({ scr: "win", rid, scores: scores(), winners: st.winners.map(teamInfo) });
   }
 
   function exit() {
+    stopConfetti();
     clearInterval(tick);
     phase = "idle"; run = null; turn = null;
     tvLost = false; noTvOk = false;
@@ -312,7 +330,12 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   // ---------- buttons ----------
   $("gReady").onclick = ready;
-  $("gGuessed").onclick = () => phase === "draw" && moveTo(guessed(turn));
+  $("gGuessed").onclick = () => {
+    if (phase !== "draw") return;
+    const next = guessed(turn);
+    if (!turnDone(next)) { burst("✔ ניחשו!", { size: "90px", ms: 1200 }); sfx.play("cheer"); }   // more words to go
+    moveTo(next);
+  };
   $("gSkip").onclick = () => phase === "draw" && moveTo(skip(turn));
   $("gBack").onclick = () => phase === "draw" && moveTo(back(turn));
   $("gEnd").onclick = () => { if (phase === "draw" && confirm("לסיים את התור?")) endTurn(); };
@@ -328,6 +351,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   $("gNoTv").onclick = () => { noTvOk = true; showTvWarning(); };
   $("gContinue").onclick = () => (runOver(run) ? toWin() : toPass());
   $("gAgain").onclick = () => {
+    stopConfetti();
     if (!hasTv()) { toast("חברו קודם את הטלוויזיה: לחצו על כפתור השידור 📺"); return; }
     start();
   };
@@ -337,6 +361,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     if (phase !== "draw") return;
     flash = { k, n: (flash ? flash.n : 0) + 1, at: relay.now() };
     publishDraw();
+    sfx.play(k);
     // feedback on the tablet: the button glows and counts, and the word flashes over the drawing (as on the TV)
     hc[k]++;
     const b = $(k === "hot" ? "gHot" : "gCold"), badge = b.querySelector(".badge");
@@ -401,6 +426,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     get turn() { return turn; },
     get run() { return run; },
     get state() { return lastState; },
+    sfx,
     /** "How to play" demo on the TV, starting at relay time `at` (only between games). */
     howto(at) { if (!run) publish({ scr: "howto", at }); },
     /** Tell the TV what the tablet shows when no game turn is running. */
