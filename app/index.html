@@ -158,6 +158,7 @@ import { initPlay } from "./js/play.js";
 import { VERSION, serverVersion, hardRefresh, registerServiceWorker } from "./js/version.js";
 import { toolIcon } from "./js/icons.js";
 import { runHowto, HOWTO_MS } from "./js/howto.js";
+import { twistTools, noUndo, snapPoint, gridWalk, PIXEL, wobbleOffset, rainbowAt, shrinkFrame, clampTo, boardFx, shrinkProgress } from "./js/twists.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -182,9 +183,16 @@ $("sid").textContent = "משחק " + sessionId;
 
 // ================= board =================
 const pad = $("pad"), board = createBoard(pad);
+// Crazy Mode overlay over the canvas: shrinking frame, 🔒 lock, blackout (Phase 6)
+const twOver = Object.assign(document.createElement("div"), { id: "twOver" });
+twOver.innerHTML = `<div id="twFrame" hidden></div><div id="twLock" hidden>🔒<span>הקו נגמר – אסור היה להרים את האצבע!</span></div><div id="twNote" hidden></div>`;
+pad.after(twOver);
+let twist = null, twInfo = null, twTimer = 0;     // current twist (null = none)
+const lockedCvs = new Set();                      // One Line: canvases whose one line is done
 function layout() {
   const r = fitCanvas(innerWidth, innerHeight);
   Object.assign(pad.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+  Object.assign(twOver.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
   board.resize();
 }
 layout();
@@ -289,7 +297,7 @@ function emit(msg, undoable = true) {
   $("undo").disabled = !nextUndo();
   $("hint").hidden = true;
 }
-const nextUndo = () => [...mine].reverse().find((id) => !board.model.isUndone(id));
+const nextUndo = () => noUndo(twist) ? null : [...mine].reverse().find((id) => !board.model.isUndone(id));
 function openCanvas(id) {
   cancelGesture();
   cv = id;
@@ -299,8 +307,9 @@ function openCanvas(id) {
   $("undo").disabled = !nextUndo();
   $("hint").hidden = ops.length > 0;
   showZoom();
+  $("twLock").hidden = !(twist === "oneLine" && lockedCvs.has(cv));
 }
-function forgetCanvases() { store.clear(); }
+function forgetCanvases() { store.clear(); lockedCvs.clear(); }
 
 // A refused or failed write means the TV no longer matches: say so plainly.
 relay.onError((e) => {
@@ -372,12 +381,72 @@ $("undo").onclick = () => {
   send({ type: "undo", target: id });
   $("undo").disabled = !nextUndo();
 };
-$("clear").onclick = () => { if (confirm("לנקות את כל הציור?")) emit({ type: "clear", id: newId() }); };
+$("clear").onclick = () => { if (noUndo(twist) || (twist === "oneLine" && lockedCvs.has(cv))) return; if (confirm("לנקות את כל הציור?")) emit({ type: "clear", id: newId() }); };
 $("zoomBadge").onclick = () => { board.resetView(); showZoom(); };
 const showZoom = () => {
   $("zoomBadge").hidden = board.view.s <= 1.01;
   $("zoomBadge").textContent = "🔍 ⁦×" + board.view.s.toFixed(1) + "⁩";
 };
+
+// ================= Crazy Mode: the drawer's side of each twist (Phase 6) =================
+let rbAt = 0, wob = null, pixLast = null;         // rainbow segment start, wobble {dist, last}, pixel last cell
+const TW_NOTE = { upside: "🙃 בטלוויזיה הציור מוצג הפוך!", spotlight: "🔦 בטלוויזיה רואים רק את מה שבזרקור" };
+/** Called by play.js: twist id (or null) and {at, state()} – the turn's timing for Shrinking. */
+let toolBefore = null;                            // the drawer's tool before a twist changed it
+function setTwist(id, info = null) {
+  if (!id && toolBefore) { Object.assign(st, toolBefore); toolBefore = null; }
+  else if (id && !twist) toolBefore = { tool: st.tool, shape: st.shape };
+  twist = id || null; twInfo = info;
+  closePops();
+  clearInterval(twTimer); twTimer = 0;
+  $("drawScreen").className = twist ? "tw-" + twist : "";
+  const allowed = twistTools(twist);
+  for (const b of $("toolGrid").children) b.disabled = !!allowed && !allowed.includes(b.dataset.tool);
+  for (const b of $("shapes").children) b.disabled = twist === "shapesOnly" && b.dataset.shape === "line";
+  if (allowed && !allowed.includes(st.tool)) st.tool = allowed[0];
+  if (twist === "shapesOnly" && st.shape === "line") st.shape = "ellipse";
+  $("toolsBtn").disabled = twist === "rainbow";
+  $("bgBtn").disabled = noUndo(twist);             // a background change could not be taken back
+  board.setFx(boardFx(twist));
+  $("twFrame").hidden = twist !== "shrink";
+  $("twLock").hidden = !(twist === "oneLine" && lockedCvs.has(cv));
+  $("twNote").hidden = !TW_NOTE[twist];
+  $("twNote").textContent = TW_NOTE[twist] || "";
+  if (twist === "shrink") { const f = () => drawFrame(); f(); twTimer = setInterval(f, 100); }
+  $("undo").disabled = !nextUndo();
+  $("clear").disabled = noUndo(twist);
+  refresh();
+}
+const frameNow = () => shrinkFrame(twInfo ? shrinkProgress(twInfo.state(), relay.now()) : 0);
+function drawFrame() {
+  const [x0, y0, x1, y1] = frameNow();
+  Object.assign($("twFrame").style, { left: x0 * 100 + "%", top: y0 * 100 + "%", width: (x1 - x0) * 100 + "%", height: (y1 - y0) * 100 + "%" });
+}
+/** Raw finger point → the point(s) the twist draws. */
+function twPoints(p, first = false) {
+  if (twist === "shrink") p = clampTo(p, frameNow());
+  if (twist === "pixel") {
+    const c = snapPoint(p);
+    if (first || !pixLast) { pixLast = c; return [c]; }
+    const path = gridWalk(pixLast, c);
+    if (path.length) pixLast = path[path.length - 1];
+    return path;
+  }
+  if (twist === "wobbly") {
+    if (first || !wob) { wob = { dist: 0, last: p }; return [p]; }
+    const dir = [p[0] - wob.last[0], (p[1] - wob.last[1]) * 9 / 16];
+    wob.dist += Math.hypot(dir[0], dir[1]);
+    wob.last = p;
+    const o = wobbleOffset(wob.dist, dir);
+    return [[Math.min(1, Math.max(0, p[0] + o[0])), Math.min(1, Math.max(0, p[1] + o[1] * 16 / 9))]];
+  }
+  return [p];
+}
+function strokeLook() {
+  if (twist === "rainbow") return rainbowAt(relay.now() - (twInfo ? twInfo.at : 0));
+  if (twist === "pixel" && !isEraser()) return { c: st.color, w: PIXEL.cx };
+  return { c: st.color, w: widthOf(isEraser() ? st.eraseN : st.brushN) };
+}
 
 // ================= drawing gestures =================
 const pointers = new Map();          // pointerId → {x, y} client px
@@ -385,17 +454,25 @@ let gesture = null;                  // {kind:"stroke"|"erase-hit"|"shape", ...}
 let pinch = null, pinched = false;
 let pending = [], flushTimer = null;
 
-function flush() {
+function flush(final = false) {
   if (!gesture || gesture.kind !== "stroke" || !pending.length) return;
   emit({ type: "pts", id: gesture.id, p: flatten(pending), t: relay.now() }, false);
+  const last = pending[pending.length - 1];
   pending = [];
+  if (twist === "rainbow" && !final && performance.now() - rbAt > 200) {      // Rainbow: carry on in the next colour
+    rbAt = performance.now();
+    gesture.id = newId();
+    gesture.ids.push(gesture.id);
+    const k = strokeLook();
+    emit({ type: "start", id: gesture.id, tool: "brush", c: k.c, w: k.w });
+    pending = [last];
+  }
 }
 function cancelGesture() {
   if (!gesture) return;
   if (gesture.kind === "stroke") {
     clearInterval(flushTimer); pending = [];
-    board.apply({ type: "undo", target: gesture.id });
-    send({ type: "undo", target: gesture.id });
+    for (const id of gesture.ids) { board.apply({ type: "undo", target: id }); send({ type: "undo", target: id }); }   // Rainbow: every colour piece
   } else if (gesture.kind === "erase-hit") {          // a zoom started: give back what this touch erased
     for (const id of gesture.dels) { board.apply({ type: "undo", target: id }); send({ type: "undo", target: id }); }
   }
@@ -451,12 +528,20 @@ pad.addEventListener("pointerdown", (e) => {
     return;
   }
   if (pointers.size > 1 || pinched) return;       // only the first finger draws
-  const [x, y] = board.toNorm(e.clientX, e.clientY);
+  if (twist === "oneLine" && lockedCvs.has(cv)) return;   // One Line: this word's line is done
+  let [x, y] = board.toNorm(e.clientX, e.clientY);
+  if (twist === "shrink") {                        // Shrinking: only inside the frame
+    const f = frameNow();
+    if (x < f[0] || x > f[2] || y < f[1] || y > f[3]) return;
+  }
   const pid = e.pointerId;
   if (st.tool === "brush" || st.tool === "erase") {
     gesture = { kind: "stroke", id: newId(), pid };
-    emit({ type: "start", id: gesture.id, tool: st.tool, c: st.color, w: widthOf(isEraser() ? st.eraseN : st.brushN) });
-    pending = [[x, y]];
+    gesture.ids = [gesture.id];
+    const k = strokeLook();
+    rbAt = performance.now();
+    emit({ type: "start", id: gesture.id, tool: st.tool, c: k.c, w: k.w });
+    pending = twPoints([x, y], true);
     flush();
     clearInterval(flushTimer);
     flushTimer = setInterval(flush, 60);           // ~16 small messages per second while drawing
@@ -487,11 +572,11 @@ pad.addEventListener("pointermove", (e) => {
   if (!gesture || swallow || e.pointerId !== gesture.pid) return;
   if (gesture.kind === "stroke") {
     const co = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-    for (const ev of co.length ? co : [e]) pending.push(board.toNorm(ev.clientX, ev.clientY));
+    for (const ev of co.length ? co : [e]) pending.push(...twPoints(board.toNorm(ev.clientX, ev.clientY)));
   } else if (gesture.kind === "erase-hit") {
     strokeEraseAt(...board.toNorm(e.clientX, e.clientY));
   } else if (gesture.kind === "shape") {
-    const [x, y] = board.toNorm(e.clientX, e.clientY);
+    const [x, y] = twist === "shrink" ? clampTo(board.toNorm(e.clientX, e.clientY), frameNow()) : board.toNorm(e.clientX, e.clientY);
     gesture.a = [gesture.a[0], gesture.a[1], x, y];
     const w = widthOf(st.brushN), c = st.color, shape = st.shape, a = gesture.a;
     board.setPreview((ctx, path) => {
@@ -506,7 +591,11 @@ function endPointer(e, cancelled = false) {
   if (pointers.size < 2) pinch = null;
   if (pointers.size === 0) { pinched = false; swallow = false; }
   if (!gesture || e.pointerId !== gesture.pid) return;   // another finger lifted: the drawing goes on
-  if (gesture.kind === "stroke") { flush(); clearInterval(flushTimer); }
+  if (gesture.kind === "stroke") {
+    flush(true); clearInterval(flushTimer);
+    if (twist === "oneLine") {                     // a palm / system cancel keeps the line, so it counts too
+      lockedCvs.add(cv); $("twLock").hidden = false; $("undo").disabled = true; }
+  }
   else if (gesture.kind === "shape") {
     board.setPreview(null);
     const [x0, y0, x1, y1] = gesture.a;
@@ -599,7 +688,7 @@ try {
   bank = (await res.json()).words;
 } catch (e) { console.warn("word list failed", e); toast("רשימת המילים לא נטענה – רעננו את הדף"); }
 play = initPlay({
-  relay, bank, toast, showScreen, openCanvas, forgetCanvases, stopGesture: () => cancelGesture(),
+  relay, bank, toast, showScreen, openCanvas, forgetCanvases, setTwist, pauseTwist: (on) => board.pauseFx(on), stopGesture: () => cancelGesture(),
   hasTv: () => !window.__dpNoTv && (relay.mode === "local" || !!(castCtl && castCtl.isCasting())),   // __dpNoTv: tests
   getSetup: () => setupScreen.setup, updateSetup: (s) => setupScreen.update(s),
 });
@@ -624,7 +713,7 @@ checkUpdate();
 setInterval(checkUpdate, 5 * 60000);
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkUpdate());
 
-window.__dp = { relay, sessionId, board, st, setTool, setColor, showScreen, setupScreen, play, openCanvas, get cv() { return cv; } };   // for tests
+window.__dp = { relay, sessionId, board, st, setTool, setColor, showScreen, setupScreen, play, openCanvas, setTwist, get cv() { return cv; }, get twist() { return twist; } };   // for tests
 </script>
 </body>
 </html>

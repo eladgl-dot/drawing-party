@@ -78,6 +78,13 @@
   .thumbs span{flex:1;background:#f3f0ea;color:#1f2140;border-radius:1.2vh;padding:.8vh;font-size:3.1vh;border:3px solid #e5e0d8;text-align:center}
   .thumbs .on{border-color:var(--tc)}
   .thumbs .miss{opacity:.5;text-decoration:line-through}
+  /* Crazy Mode (Phase 6) */
+  .chip.tw{background:#ffd166;border-color:#ff9f1c;color:#1f2140}
+  .twbig{background:#fff;color:#1f2140;border-radius:3vh;padding:1.5vh 3vw;display:flex;flex-direction:column;align-items:center;box-shadow:0 1vh 0 #0003}
+  .twbig b{font-size:8vh !important;line-height:1.1} .twbig span{font-size:4.5vh !important;color:#1f2140 !important;opacity:.8 !important}
+  body.tw-spot{background:#0d0e1c}
+  #tvFrame{position:absolute;z-index:4;pointer-events:none;overflow:hidden}
+  #tvFrame i{position:absolute;box-shadow:0 0 0 400vw #15162ae6;border:.5vh dashed #ff9f1c;border-radius:.6vh;transition:all .2s linear}
   #scrWin{background:radial-gradient(circle at 50% 40%,#fff3d6,var(--bg) 70%)}
   body.dark #scrWin{background:radial-gradient(circle at 50% 40%,#3b2c8a,var(--bg) 70%)}
   #scrWin .trophy{font-size:22vh;line-height:1}
@@ -90,6 +97,7 @@
 <div class="hud" id="hud" hidden>
   <div class="team" id="hTeam"></div>
   <div class="chip" id="hDone" hidden></div>
+  <div class="chip tw" id="hTw" hidden></div>
   <div class="sp"></div>
   <div class="clock" id="hClock" hidden></div>
 </div>
@@ -98,7 +106,8 @@
 
 <div class="scr" id="wait"><b class="big">🎨 מסיבת ציורים</b><span id="waitText">מתחבר…</span></div>
 <div class="scr" id="scrPass" hidden><span id="passTop">תורו של</span><b class="fit" id="passWho"></b><span id="passSub"></span></div>
-<div class="scr" id="scrCount" hidden><b class="fit" id="countWho"></b><b id="countNum">3</b></div>
+<div class="scr" id="scrCount" hidden><b class="fit" id="countWho"></b><b id="countNum">3</b><div class="twbig" id="countTw" hidden></div></div>
+<div id="tvFrame" hidden></div>
 <div class="scr" id="scrPause" hidden><b class="big">⏸ הפסקה</b><span id="pauseScores"></span></div>
 <div class="split" id="scrBetween" hidden>
   <div class="info">
@@ -132,6 +141,8 @@ import { VERSION, serverVersion } from "./js/version.js";
 import { runHowto } from "./js/howto.js";
 import { replaySteps, stepsDue } from "./js/replay.js";
 import { cheersFor } from "./js/game.js";
+import { TWISTS } from "./js/setup.js";
+import { boardFx, shrinkFrame, shrinkProgress } from "./js/twists.js";
 import { confetti, burst, createSounds } from "./js/fx.js";
 
 const $ = (id) => document.getElementById(id);
@@ -146,6 +157,8 @@ let renderer = null;
 function layout() {
   const r = fitCanvas(innerWidth, innerHeight);
   Object.assign(board.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+  const fr = document.getElementById("tvFrame");
+  if (fr) Object.assign(fr.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
   renderer && renderer.resize();
 }
 layout();
@@ -246,6 +259,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const LIVE = new Set(["draw", "pause", "free"]);
 let S = null, curCv = null, stopWatch = null, lastFlash = null, watchedAt = 0;
+let tvTwist = null, spotRaf = 0;                    // Crazy Mode twist shown now (Phase 6)
 // Phase 4: sounds play on the TV (owner default 26A); each event fires once, tracked by these keys
 const sfx = createSounds(() => !S || S.sounds !== false);
 sfx.unlock();                                       // TVs usually allow sound without a tap; the pill shows if not
@@ -315,6 +329,8 @@ relay.onState((st) => {
     if (st.flash) lastFlash = st.flash.n;
   }
   if (st.scr !== "win") stopConfetti();
+  applyTwist(st.scr === "draw" || st.scr === "pause" ? st.tw : null);
+  renderer.pauseFx(st.scr === "pause");            // fading / falling ink waits during the pause
   document.body.classList.toggle("dark", !!st.dark);
   if (st.team) document.body.style.setProperty("--tc", st.team.color);
   watch(LIVE.has(st.scr) ? st.cv : null);
@@ -336,11 +352,17 @@ relay.onState((st) => {
     $("countWho").textContent = fsi(st.player) + ", מתכוננים…";
     only("scrCount");
     fitText($("countWho"), 13);
+    const tw = TWISTS.find((t) => t.id === st.tw);
+    $("countTw").hidden = !tw;
+    $("countTw").innerHTML = tw ? `<b>🤪 ${tw.icon} ${esc(tw.label)}</b><span>${esc(tw.desc)}</span>` : "";
     countTick();
   } else if (live) {
     $("hTeam").innerHTML = `<bdi>${esc(st.player)}</bdi> מצייר <small>· <bdi>${esc(st.team.name)}</bdi></small>`;
     $("hDone").hidden = !(st.wn > 1);
     $("hDone").textContent = `✔ ${iso(st.done + " / " + st.wn)}`;
+    const twd = TWISTS.find((t) => t.id === st.tw);
+    $("hTw").hidden = !twd;
+    $("hTw").textContent = twd ? `🤪 ${twd.icon} ${twd.label}` : "";
     $("hScores").innerHTML = scoreChips(st.scores);
     $("hCat").hidden = !st.cat || st.scr === "pause";
     $("hCat").textContent = "קטגוריה: " + (st.cat || "");
@@ -388,6 +410,36 @@ function showFlash(k) {
   setTimeout(() => el.remove(), 1500);
 }
 
+// ---------- Crazy Mode on the TV (Phase 6): upside down, spotlight, shrinking frame, fade / gravity ----------
+function applyTwist(tw) {
+  tw = tw || null;
+  if (tw === tvTwist) return;
+  tvTwist = tw;
+  board.style.transform = tw === "upside" ? "rotate(180deg)" : "";
+  document.body.classList.toggle("tw-spot", tw === "spotlight");       // dark stage around the spotlight
+  renderer.setFx(boardFx(tw));
+  $("tvFrame").hidden = tw !== "shrink";
+  if (tw === "shrink" && !$("tvFrame").firstChild) $("tvFrame").append(document.createElement("i"));
+  cancelAnimationFrame(spotRaf); spotRaf = 0;
+  board.style.maskImage = board.style.webkitMaskImage = "";
+  if (tw === "spotlight") spotlight();
+  frameTick();
+}
+function spotlight() {                              // a circle wandering slowly over the drawing
+  const t = performance.now() / 1000;
+  const x = 50 + 36 * Math.sin(t * 0.43) * Math.cos(t * 0.17), y = 50 + 34 * Math.sin(t * 0.31 + 1);
+  const r = board.clientHeight * 0.24;
+  const m = `radial-gradient(circle ${r}px at ${x}% ${y}%, #000 0, #000 ${r * 0.8}px, transparent ${r}px)`;
+  board.style.maskImage = board.style.webkitMaskImage = m;
+  spotRaf = requestAnimationFrame(spotlight);
+}
+function frameTick() {
+  if (tvTwist !== "shrink" || !S) return;
+  const [x0, y0, x1, y1] = shrinkFrame(shrinkProgress(S, relay.now()));
+  const i = $("tvFrame").firstChild;
+  if (i) Object.assign(i.style, { left: x0 * 100 + "%", top: y0 * 100 + "%", width: (x1 - x0) * 100 + "%", height: (y1 - y0) * 100 + "%" });
+}
+
 function countTick() {
   if (!S || S.scr !== "count") { fxCount = -1; return; }
   const n = Math.max(1, Math.ceil((S.goAt - relay.now()) / 1000));
@@ -396,6 +448,7 @@ function countTick() {
 }
 function clockTick() {
   countTick();
+  frameTick();
   if (!S || !(S.scr === "draw" || S.scr === "pause") || !S.timerOn) { $("hClock").hidden = true; return; }
   const rem = S.scr === "pause" ? S.left : S.ends - relay.now();
   $("hClock").hidden = false;
@@ -484,7 +537,7 @@ setInterval(async () => {
   if (v && v !== VERSION && VERSION !== "dev" && (!S || S.scr === "setup")) location.reload();
 }, 5 * 60000);
 
-window.__dp = { relay, lags, board: renderer, sfx, get state() { return S; }, get cv() { return curCv; }, get replay() { return replayBoard; } };
+window.__dp = { relay, lags, board: renderer, sfx, get twist() { return tvTwist; }, get state() { return S; }, get cv() { return curCv; }, get replay() { return replayBoard; } };
 </script>
 </body>
 </html>

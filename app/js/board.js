@@ -14,6 +14,23 @@ export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
   const view = { s: 1, ox: 0, oy: 0 };          // zoom and pan, in CSS px of the screen canvas
   let preview = null;                            // (ctx) => draws a temporary shape, model px
   let frame = 0, dirty = false;                  // dirty: ink must be redrawn from the model (once per frame)
+  // Crazy Mode effects (Phase 6): fx(item, ageMs) → {alpha, dy}; age = time since the item last changed here.
+  // The effect clock stands still while the game is paused (pauseFx), so nothing fades or falls under the pause screen.
+  let fx = null, fxLoop = 0, fxPausedAt = 0, fxShift = 0;
+  const fxNow = () => (fxPausedAt || performance.now()) - fxShift;
+  const born = new WeakMap(), low = new WeakMap();
+  const touch = (item) => born.set(item, fxNow());
+  function lowest(it) {                          // lowest point of an item, cached until a stroke grows
+    const c = low.get(it), n = it.pts ? it.pts.length : 0;
+    if (c && c.n === n) return c.y;
+    let y = 0;
+    if (it.type === "stroke") for (const p of it.pts) { if (p[1] > y) y = p[1]; }
+    else if (it.type === "shape") y = Math.max(it.a[1], it.a[3]);
+    else if (it.type === "fill" && it.runs.length) y = it.runs[it.runs.length - 1][0] / MODEL_H;
+    low.set(it, { n, y });
+    return y;
+  }
+  let fxActive = false;                          // some item is still fading / falling
 
   // ---------- drawing items on the ink layer ----------
   function style(c, w) {
@@ -70,8 +87,28 @@ export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
 
   function rebuild() {
     ictx.clearRect(0, 0, MODEL_W, MODEL_H);
-    for (const item of model.visible()) drawItem(item, 0);
+    const now = fxNow();
+    fxActive = false;
+    for (const item of model.visible()) {
+      if (!fx) { drawItem(item, 0); continue; }
+      if (!born.has(item)) touch(item);
+      const e = fx(item, now - born.get(item), lowest);
+      if (!e.done) fxActive = true;
+      if (e.alpha <= 0) continue;
+      ictx.save();
+      ictx.globalAlpha = e.alpha;
+      ictx.translate(0, (e.dy || 0) * MODEL_H);
+      drawItem(item, 0);
+      ictx.restore();
+    }
   }
+  function animate() {                           // effects change with time: redraw each frame while something moves
+    fxLoop = 0;
+    if (!fx) return;
+    dirty = true; render();
+    if (fxActive && !fxPausedAt) fxLoop = requestAnimationFrame(animate);
+  }
+  const wake = () => { if (fx && !fxLoop && !fxPausedAt) fxLoop = requestAnimationFrame(animate); };
 
   // ---------- screen ----------
   function render() {
@@ -129,11 +166,13 @@ export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
       Object.assign(view, { s: 1, ox: 0, oy: 0 });
       preview = null;
       dirty = true;
-      schedule();
+      schedule(); wake();
     },
     apply(msg) {
       const r = model.apply(msg);
-      if (dirty) { /* a full redraw is pending and will include this item */ }
+      if (r.item) touch(r.item);
+      if (fx) { if (r.kind !== "none") { dirty = true; if (fxPausedAt) schedule(); else wake(); } return r; }   // the effect loop redraws
+      else if (dirty) { /* a full redraw is pending and will include this item */ }
       else if (r.kind === "add") drawItem(r.item, 0);
       else if (r.kind === "append") drawItem(r.item, r.from);
       else if (r.kind === "rebuild") dirty = true;      // many undos/deletes in a row = one redraw
@@ -150,6 +189,19 @@ export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
     setView(s, ox, oy) { Object.assign(view, { s, ox, oy }); clampView(); schedule(); },
     resetView() { Object.assign(view, { s: 1, ox: 0, oy: 0 }); schedule(); },
     setPreview(fn) { preview = fn; schedule(); },
+    /** Crazy Mode: per-item effect fn(item, ageMs, lowestY) → {alpha, dy}, or null for none. */
+    setFx(fn) {
+      fx = fn || null;
+      fxPausedAt = 0; fxShift = 0;
+      cancelAnimationFrame(fxLoop); fxLoop = 0;
+      dirty = true;
+      if (fx) wake(); else schedule();
+    },
+    /** Freeze (true) or continue (false) the fade / gravity clock, e.g. during the pause screen. */
+    pauseFx(on) {
+      if (on && !fxPausedAt) fxPausedAt = performance.now();
+      else if (!on && fxPausedAt) { fxShift += performance.now() - fxPausedAt; fxPausedAt = 0; wake(); }
+    },
     /** The full picture (background + ink) as RGBA pixels, 1920x1080, for the fill bucket. */
     pixels() {
       if (dirty) { dirty = false; rebuild(); }       // a fill right after an undo must see the new picture

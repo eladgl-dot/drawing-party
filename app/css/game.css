@@ -75,3 +75,27 @@ body.running .corner{left:164px}
 .tvlost google-cast-launcher{display:block;width:34px;height:28px;--disconnected-color:#1f2140;--connected-color:#22b573}
 .gscr .go:disabled{opacity:.4}
 .gscr .linkbtn{background:none;border:0;color:var(--accent);font-weight:700;font-size:20px;text-decoration:underline}
+
+/* ---------- Crazy Mode overlays on the tablet canvas (Phase 6) ---------- */
+#twOver{position:absolute;pointer-events:none;z-index:2;overflow:hidden}
+#drawScreen[hidden] #twOver{display:none}
+/* Shrinking: everything outside the frame is dark */
+#twFrame{position:absolute;box-shadow:0 0 0 4000px #141526e6;border:4px dashed #ff9f1c;border-radius:6px;transition:all .1s linear}
+/* One Line: the line is done */
+#twLock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:90px;
+  background:#14152655;text-shadow:0 4px 18px #0006}
+#twLock span{font-size:26px;font-weight:800;color:#fff;background:#1f2140e0;border-radius:14px;padding:8px 18px}
+#twNote{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#1f2140e0;color:#fff;border-radius:14px;padding:8px 18px;
+  font-size:22px;font-weight:700;white-space:nowrap}
+/* Blackout: dark 2 s, visible 2 s */
+.tw-blackout #twOver{animation:twdark 4s steps(1) infinite}
+@keyframes twdark{0%{background:transparent}50%{background:#000}}
+/* Earthquake: the canvas shakes */
+.tw-quake #pad{animation:twquake .35s linear infinite}
+@keyframes twquake{0%{transform:translate(0,0) rotate(0)}20%{transform:translate(-9px,5px) rotate(-1deg)}40%{transform:translate(8px,-6px) rotate(1deg)}
+  60%{transform:translate(-6px,-4px) rotate(.6deg)}80%{transform:translate(7px,6px) rotate(-.8deg)}100%{transform:translate(0,0) rotate(0)}}
+.t:disabled,#shapes button:disabled,.fab:disabled{opacity:.3}
+/* twist name on the countdown */
+.gscr .twbig{margin-top:14px;background:#fff;color:#1f2140;border-radius:22px;padding:12px 26px;display:flex;flex-direction:column;align-items:center;gap:2px;
+  box-shadow:0 6px 0 #0003}
+.gscr .twbig b{font-size:44px} .gscr .twbig span{font-size:24px;opacity:.85}

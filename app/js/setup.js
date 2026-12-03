@@ -35,18 +35,18 @@ export const CATEGORIES = [
 ];
 
 export const TWISTS = [
-  { id: "oneLine", icon: "〰️", label: "קו אחד" },
-  { id: "rainbow", icon: "🌈", label: "מכחול קשת" },
-  { id: "shrink", icon: "🔲", label: "דף מתכווץ" },
-  { id: "upside", icon: "🙃", label: "הפוך" },
-  { id: "blackout", icon: "🌑", label: "החשכה" },
-  { id: "shapesOnly", icon: "🔷", label: "רק צורות" },
-  { id: "fading", icon: "👻", label: "דיו נעלם" },
-  { id: "quake", icon: "🫨", label: "רעידת אדמה" },
-  { id: "spotlight", icon: "🔦", label: "זרקור" },
-  { id: "pixel", icon: "👾", label: "פיקסלים" },
-  { id: "gravity", icon: "🍎", label: "כוח משיכה" },
-  { id: "wobbly", icon: "🌀", label: "קווים רועדים" },
+  { id: "oneLine", icon: "〰️", label: "קו אחד", desc: "קו אחד בלבד – אסור להרים את האצבע!" },
+  { id: "rainbow", icon: "🌈", label: "מכחול קשת", desc: "הצבע והעובי משתנים לבד" },
+  { id: "shrink", icon: "🔲", label: "דף מתכווץ", desc: "הדף הולך וקטן עד סוף הזמן" },
+  { id: "upside", icon: "🙃", label: "הפוך", desc: "בטלוויזיה הציור מוצג הפוך" },
+  { id: "blackout", icon: "🌑", label: "החשכה", desc: "המסך מחשיך כל שתי שניות" },
+  { id: "shapesOnly", icon: "🔷", label: "רק צורות", desc: "רק עיגולים, מלבנים ומשולשים" },
+  { id: "fading", icon: "👻", label: "דיו נעלם", desc: "הקווים נעלמים אחרי כמה שניות" },
+  { id: "quake", icon: "🫨", label: "רעידת אדמה", desc: "הדף רועד כל הזמן" },
+  { id: "spotlight", icon: "🔦", label: "זרקור", desc: "בטלוויזיה רואים רק את מה שבזרקור" },
+  { id: "pixel", icon: "👾", label: "פיקסלים", desc: "הקווים יוצאים מקוביות" },
+  { id: "gravity", icon: "🍎", label: "כוח משיכה", desc: "הקווים נופלים למטה" },
+  { id: "wobbly", icon: "🌀", label: "קווים רועדים", desc: "כל קו יוצא גלי" },
 ];
 
 export function defaultSetup() {

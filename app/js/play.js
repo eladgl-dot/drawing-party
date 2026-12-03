@@ -6,7 +6,8 @@ import {
   applyResult, runOver, standings, turnsPerCycle, turnSeconds, cheersFor,
 } from "./game.js";
 import { FLAME, SNOW } from "./icons.js";
-import { CATEGORIES, playingTeams, playerLabel } from "./setup.js";
+import { CATEGORIES, TWISTS, playingTeams, playerLabel } from "./setup.js";
+import { pickTwist } from "./twists.js";
 import { confetti, burst, createSounds } from "./fx.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -19,7 +20,7 @@ export const mmss = (ms) => {
 };
 const COUNT_MS = 3000;
 
-export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, stopGesture = () => {}, hasTv = () => true }) {
+export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, setTwist = () => {}, pauseTwist = () => {}, stopGesture = () => {}, hasTv = () => true }) {
   // ---------- DOM ----------
   const draw = document.getElementById("drawScreen");
   draw.insertAdjacentHTML("beforeend", `
@@ -42,7 +43,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
       <div class="sub" id="gPassSub"></div>
       <button class="go" id="gReady">אני מוכן!</button>
     </div>
-    <div class="gscr" id="gCount" hidden><div class="num" id="gCountNum">3</div><div class="sub" id="gCountWord"></div></div>
+    <div class="gscr" id="gCount" hidden><div class="num" id="gCountNum">3</div><div class="sub" id="gCountWord"></div><div class="twbig" id="gCountTw" hidden></div></div>
     <button class="act gpause" id="gPause" title="הפסקה ותפריט" hidden>⏸ הפסקה</button>
     <div class="gscr dark" id="gPauseScr" hidden>
       <div class="who">⏸ הפסקה</div>
@@ -82,6 +83,8 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   let pausedFrom = null;                  // the screen the pause menu covers: "draw" | "pass" | "between"
   let tvLost = false, noTvOk = false;     // TV disconnected / players chose to go on without it
   let hc = { hot: 0, cold: 0 };           // hot/cold presses on this word (badge on the button)
+  let twist = null, prevTwist = null, twAt = 0, dur = 0, pauseAt = 0;   // Crazy Mode: this turn's twist, the one before, its clock
+  const twistOf = (id) => TWISTS.find((t) => t.id === id);
 
   const teamInfo = (id) => { const t = snap.teams.find((x) => x.id === id); return { id, name: t.name, color: t.color }; };
   const player = (id) => { const p = snap.players.find((x) => x.id === id); return p ? { ...p, name: playerLabel(p) } : { name: "?", age: "adult" }; };
@@ -110,6 +113,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     run = newRun(snap);
     rid = Date.now().toString(36);
     tvLost = false; noTvOk = false; pausedFrom = null;
+    twist = null; prevTwist = null;
     forgetCanvases();
     relay.clearCanvases();
     guardOn();
@@ -141,14 +145,19 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     if (r.widened === "reused") toast("נגמרו המילים החדשות – חוזרות מילים שכבר היו");
     updateSetup({ ...s, usedWords: [...new Set([...s.usedWords, ...r.words.map((x) => x.w)])] });
     turn = newTurn(r.words);
+    twist = snap.crazy ? (window.__dpTwist || pickTwist(snap.settings.twists, prevTwist)) : null;   // __dpTwist: tests
+    if (twist) prevTwist = twist;
     phase = "count";
     setDrawUi(false);
     goAt = relay.now() + COUNT_MS;
     lastCount = -1;
     $("gCount").style.background = common().team.color;
     $("gCountWord").textContent = count > 1 ? `${iso(count)} מילים מחכות לך` : "המילה שלך: " + currentWord(turn).w;
+    const tw = twistOf(twist);
+    $("gCountTw").hidden = !tw;
+    $("gCountTw").innerHTML = tw ? `<b>🤪 ${tw.icon} ${esc(tw.label)}</b><span>${esc(tw.desc)}</span>` : "";
     only("gCount");
-    publish({ scr: "count", goAt, ...common() });
+    publish({ scr: "count", goAt, tw: twist, ...common() });
     clearInterval(tick);
     tick = setInterval(() => {
       const ms = goAt - relay.now();
@@ -165,10 +174,14 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     timerOn = snap.settings.timerOn;
     const secs = turnSeconds(snap.settings.timer[player(run.turns[run.index].playerId).age], turn.words.length);
     ends = timerOn ? relay.now() + secs * 1000 : 0;
+    dur = timerOn ? secs * 1000 : 0;
+    twAt = relay.now();
     flash = null;
     resetHc();
     only(null);
     setDrawUi(true);
+    pauseAt = 0;
+    setTwist(twist, { at: twAt, state: () => ({ timerOn, dur, ends, left, twAt, pauseAt, scr: phase === "pause" ? "pause" : "draw" }) });
     openCanvas(cvId(turn.cur));
     showTurn();
     tick = setInterval(onTick, 200);
@@ -190,7 +203,8 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     const w = currentWord(turn), n = turn.words.length, done = turn.words.filter((x) => x.status === "guessed").length;
     // multi-word: ▶ previous and ◀ next sit on each side of the word; the count goes under the word
     const count = n > 1 ? ` · מילה ${iso(turn.cur + 1 + " / " + n)}` + (done ? ` · ✔ ${iso(done)}` : "") : "";
-    $("gWord").innerHTML = `${esc(w.w)}<small><span id="gWi">${esc(catLabel(w.cat))}${count}</span></small>`;
+    const tw = twistOf(twist), twTxt = tw ? `${tw.icon} ${esc(tw.label)} · ` : "";
+    $("gWord").innerHTML = `${esc(w.w)}<small><span id="gWi">${twTxt}${esc(catLabel(w.cat))}${count}</span></small>`;
     $("gBack").hidden = $("gSkip").hidden = n < 2;
     $("gTop").classList.toggle("multi", n > 1);
     $("gTimer").hidden = !timerOn;
@@ -205,7 +219,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     publish({
       scr: phase === "pause" ? "pause" : "draw", ...common(), cv: cvId(turn.cur),
       timerOn, ends, left, wi: turn.cur + 1, wn: n, done: turn.words.filter((x) => x.status === "guessed").length,
-      cat: settings().showCategory ? catLabel(w.cat) : null, flash,
+      cat: settings().showCategory ? catLabel(w.cat) : null, flash, tw: twist, twAt, dur, pauseAt,
     });
   }
 
@@ -222,6 +236,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     if (phase !== "draw" && phase !== "pause") return;
     clearInterval(tick);
     stopGesture();                                // a finger still down must not draw on the finished picture
+    setTwist(null);
     phase = "between";
     setDrawUi(false);
     const words = turn.words.map((x, i) => ({ ...x, cv: cvId(i) }));
@@ -254,6 +269,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   function toWin() {
     clearInterval(tick);
+    setTwist(null);
     phase = "win";
     setDrawUi(false);
     const st = standings(run);
@@ -271,6 +287,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   function exit() {
     stopConfetti();
+    setTwist(null);
     clearInterval(tick);
     phase = "idle"; run = null; turn = null;
     tvLost = false; noTvOk = false;
@@ -294,6 +311,8 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     if (phase === "draw") {
       stopGesture();
       left = timerOn ? Math.max(0, ends - relay.now()) : 0;
+      pauseAt = relay.now();
+      pauseTwist(true);                           // fading / falling ink stands still under the pause screen
     }
     phase = "pause";
     const s = settings();
@@ -309,6 +328,9 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     $("gPause").hidden = false;
     if (phase === "draw") {
       if (timerOn) ends = relay.now() + left;
+      twAt += relay.now() - pauseAt;              // the twist's own clock skips the pause (Shrinking with no timer)
+      pauseAt = 0;
+      pauseTwist(false);
       left = 0;
       only(null);
       showTurn();
@@ -424,6 +446,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     get phase() { return phase; },
     get running() { return !!run; },
     get turn() { return turn; },
+    get twist() { return twist; },
     get run() { return run; },
     get state() { return lastState; },
     sfx,
