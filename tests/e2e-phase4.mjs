@@ -22,6 +22,7 @@ const shot = (p, name) => p.screenshot({ path: `${OUT}/${name}.png` });
 // ---------- first visit: "how to play" pop-up, once per device ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
+  await ctx.addInitScript(() => { window.__dpAutoYes = true; });   // in-app yes/no questions answer "yes"
   const p = await ctx.newPage(); watchErrors(p, "first");
   await p.goto(BASE + "?local");
   await p.waitForFunction(() => window.__dp && window.__dp.play);
@@ -49,6 +50,7 @@ const shot = (p, name) => p.screenshot({ path: `${OUT}/${name}.png` });
 
 // ---------- a short game: 2 teams, multi-word (3), kids 10 s per word so turn 2 runs out ----------
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
+await ctx.addInitScript(() => { window.__dpAutoYes = true; });   // in-app yes/no questions answer "yes"
 await ctx.addInitScript(() => localStorage.setItem("dp.howtoSeen", "1"));
 const tab = await ctx.newPage(); watchErrors(tab, "tablet");
 const longName = "אלכסנדרה הגדולה מכולן";

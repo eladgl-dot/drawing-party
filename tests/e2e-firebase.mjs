@@ -11,6 +11,7 @@ const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} $
 
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
+await ctx.addInitScript(() => { window.__dpAutoYes = true; });   // in-app yes/no questions answer "yes"
 await ctx.addInitScript(() => localStorage.setItem("dp.howtoSeen", "1"));   // no first-visit pop-up in tests
 const errors = [];
 const watch = (p, tag) => {
@@ -58,6 +59,18 @@ const max = lags.length ? Math.round(Math.max(...lags)) : -1;
 ok("lag measured", lags.length > 5, `avg ${avg} ms, max ${max} ms, ${lags.length} chunks`);
 syncErr = await tab.isVisible("#syncErr");
 ok("no refused writes (rules accept the drawing)", !syncErr);
+
+// Rainbow (round 7 bug): its colour pieces must pass the rules and reach the TV.
+await tab.evaluate(() => window.__dp.setTwist("rainbow", { at: window.__dp.relay.now(), state: () => ({}) }));
+const before = await tv.evaluate(() => window.__dp.board.model.visible().length);
+await tab.mouse.move(b.x + 100, b.y + 600); await tab.mouse.down();
+for (let i = 1; i <= 50; i++) { await tab.mouse.move(b.x + 100 + i * 18, b.y + 600); await tab.waitForTimeout(25); }
+await tab.mouse.up();
+await tv.waitForTimeout(1500);
+const rbItems = await tv.evaluate((n0) => window.__dp.board.model.visible().slice(n0).map((x) => x.c), before);
+ok("rainbow stroke reaches the TV in several colours", rbItems.length >= 3 && new Set(rbItems).size >= 3, rbItems.join(" "));
+ok("rainbow: no refused writes", !(await tab.isVisible("#syncErr")));
+await tab.evaluate(() => window.__dp.setTwist(null));
 await tab.evaluate(() => window.__dp.relay.setState({ scr: "setup", dark: false, t: Date.now() }));
 
 // a bad write must be refused by the rules

@@ -57,7 +57,7 @@
   .split h2{margin:0;font-size:6.5vh}
   .split .res{font-size:3.6vh;color:var(--muted)}
   .bar{display:flex;align-items:center;gap:1.2vw;font-size:3.9vh;font-weight:700;margin:1vh 0}
-  .bar>span{width:16vh;flex:none;text-align:start}
+  .bar>span{flex:none;text-align:start;white-space:nowrap}
   .bar .fill{height:6vh;border-radius:1.6vh;display:flex;align-items:center;padding:0 1.2vw;font-size:4.4vh;font-weight:800;color:#fff;min-width:6vh}
   .next{margin-top:auto;font-size:5.5vh;color:var(--ink);font-weight:700;line-height:1.2}
   .next b{font-size:9vh;display:block;line-height:1.1}
@@ -89,7 +89,14 @@
   body.dark #scrWin{background:radial-gradient(circle at 50% 40%,#3b2c8a,var(--bg) 70%)}
   #scrWin .trophy{font-size:22vh;line-height:1}
   #scrWin h2{margin:0}
-  #winBars{width:60vw}
+  #winBars,#bBars{display:grid}
+  #bBars .bar{display:contents}
+  #bBars .bar>span,#bBars .bar .fill{margin:1vh 0}
+  #bBars{grid-template-columns:max-content 1fr;column-gap:1.2vw;align-items:center}
+  #winBars{width:60vw;grid-template-columns:max-content 1fr;column-gap:1.2vw;align-items:center}
+  #winBars .bar{display:contents}
+  #winBars .bar>span{margin:1vh 0}
+  #winBars .bar .fill{margin:1vh 0}
 </style>
 </head>
 <body>
@@ -105,7 +112,7 @@
 <div class="cat" id="hCat" hidden></div>
 
 <div class="scr" id="wait"><b class="big">🎨 מסיבת ציורים</b><span id="waitText">מתחבר…</span></div>
-<div class="scr" id="scrPass" hidden><span id="passTop">תורו של</span><b class="fit" id="passWho"></b><span id="passSub"></span></div>
+<div class="scr" id="scrPass" hidden><span id="passTop">התור של</span><b class="fit" id="passWho"></b><span id="passSub"></span></div>
 <div class="scr" id="scrCount" hidden><b class="fit" id="countWho"></b><b id="countNum">3</b><div class="twbig" id="countTw" hidden></div></div>
 <div id="tvFrame" hidden></div>
 <div class="scr" id="scrPause" hidden><b class="big">⏸ הפסקה</b><span id="pauseScores"></span></div>
@@ -292,19 +299,26 @@ function watch(cv) {
 }
 
 // Largest font that keeps the text on one line inside 94% of the width, at most maxVh of the height.
+// Fitted again once the web font has loaded (the TV measured the fallback font first, so the
+// tie title ran off both sides) and when the window size changes.
+const fitted = new Map();
+function refitAll() { for (const [el, maxVh] of fitted) if (el.offsetParent) fitText(el, maxVh); }
+if (document.fonts) { document.fonts.ready.then(refitAll); document.fonts.addEventListener?.("loadingdone", refitAll); }
+addEventListener("resize", refitAll);
 function fitText(el, maxVh) {
+  fitted.set(el, maxVh);
   const vh = innerHeight / 100;
   let size = maxVh * vh;
   el.style.fontSize = size + "px";
   const room = innerWidth * 0.94;
-  for (let i = 0; i < 4 && el.scrollWidth > room; i++) { size *= room / el.scrollWidth; el.style.fontSize = Math.floor(size) + "px"; }
+  for (let i = 0; i < 8 && el.scrollWidth > room; i++) { size *= Math.min(0.97, room / el.scrollWidth); el.style.fontSize = Math.floor(size) + "px"; }
 }
 const SCREENS = ["wait", "scrPass", "scrCount", "scrPause", "scrBetween", "scrWin"];
 function only(id) { for (const x of SCREENS) $(x).hidden = x !== id; }
 const scoreChips = (list) => list.map((x) => `<div class="s"><i style="background:${x.color}"></i>${esc(x.name)} ${iso(x.score)}</div>`).join("");
 const bars = (list) => {
   const max = Math.max(1, ...list.map((x) => x.score));
-  return list.map((x) => `<div class="bar"><span>${esc(x.name)}</span><div class="fill" style="width:${Math.max(8, x.score / max * 100)}%;background:${x.color}">${iso(x.score)}</div></div>`).join("");
+  return list.map((x) => `<div class="bar"><span><bdi>${esc(x.name)}</bdi></span><div class="fill" style="width:${Math.max(8, x.score / max * 100)}%;background:${x.color}">${iso(x.score)}</div></div>`).join("");
 };
 
 // "How to play" demo turn: the tablet sends {scr:"howto", at}; the TV plays it from that moment.
@@ -357,7 +371,7 @@ relay.onState((st) => {
     $("countTw").innerHTML = tw ? `<b>🤪 ${tw.icon} ${esc(tw.label)}</b><span>${esc(tw.desc)}</span>` : "";
     countTick();
   } else if (live) {
-    $("hTeam").innerHTML = `<bdi>${esc(st.player)}</bdi> מצייר <small>· <bdi>${esc(st.team.name)}</bdi></small>`;
+    $("hTeam").innerHTML = `🎨 התור של <bdi>${esc(st.player)}</bdi> <small>· <bdi>${esc(st.team.name)}</bdi></small>`;
     $("hDone").hidden = !(st.wn > 1);
     $("hDone").textContent = `✔ ${iso(st.done + " / " + st.wn)}`;
     const twd = TWISTS.find((t) => t.id === st.tw);
@@ -475,7 +489,7 @@ function showBetween(st) {
   $("bTitle").textContent = n > 1 ? `✔ ${iso(r.points)} מתוך ${iso(n)} נוחשו!` : r.points ? "✔ ניחשו!" : "✖ לא ניחשו הפעם";
   $("bWho").textContent = `${fsi(st.player)} · ${fsi(st.team.name)}`;
   $("bBars").innerHTML = bars(st.scores);
-  $("bNext").innerHTML = st.next ? `הבא בתור: <bdi>${esc(st.next.team.name)}</bdi><b style="color:${esc(st.next.team.color)}"><bdi>${esc(st.next.player)}</bdi></b>` : "זה היה התור האחרון!";
+  $("bNext").innerHTML = st.next ? `התור הבא: <bdi>${esc(st.next.team.name)}</bdi><b style="color:${esc(st.next.team.color)}"><bdi>${esc(st.next.player)}</bdi></b>` : "זה היה התור האחרון!";
   $("bLbl").textContent = "▶ הציור של " + st.player;
   only("scrBetween");
   const key = r.words.map((w) => w.cv).join(",");

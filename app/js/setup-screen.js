@@ -6,15 +6,16 @@ import {
   canStart, resetPlayers, resetWords, resetAll, loadSetup, PLAYER_ICONS, playerLabel, freeIcons, setIcon,
 } from "./setup.js";
 import { VERSION, serverVersion, hardRefresh } from "./version.js";
+import { ask } from "./dialog.js";
 
 const KEY = "dp.setup";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ageLabel = (id) => AGES.find((a) => a.id === id).label;
 const ERR = {
-  empty: "כתבו שם או בחרו חיה", icon: "בחרו חיה מהרשימה", iconTaken: "החיה הזו כבר של שחקן אחר", long: "השם ארוך מדי (עד 20 אותיות)", duplicate: "כבר יש שחקן בשם הזה",
+  empty: "כתבו שם או בחרו חיה", icon: "בחרו חיה מהרשימה", iconTaken: "החיה הזו כבר נבחרה", long: "השם ארוך מדי (עד 20 אותיות)", duplicate: "השם הזה כבר ברשימה",
   full: "אפשר עד 20 שחקנים", age: "בחרו קבוצת גיל",
 };
-const START_ERR = { few: "הוסיפו לפחות שחקן אחד" };
+const START_ERR = { few: "הוסיפו לפחות שחקן אחד או שחקנית אחת" };
 
 export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = () => {} }) {
   let s = loadSetup(localStorage.getItem(KEY));
@@ -26,7 +27,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       <button class="howbig" data-act="how" id="sHow" title="הסבר קצר על המשחק">❔ איך משחקים?</button>
       <div class="sp"></div>
       <span class="tvpill tv-sync">📺 לא משודר</span>
-      <div class="hbtn" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
+      <div class="hbtn" title="שידור לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
       <button class="hbtn" disabled title="גלריה (בקרוב)">🖼️ גלריה</button>
       <button class="hbtn" id="sOpenSettings" title="הגדרות">⚙️</button>
     </header>
@@ -37,7 +38,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
           <button type="button" class="ibtn" id="sIcon" title="בחרו חיה (לא חובה)"></button>
           <input id="sName" placeholder="שם (לא חובה)" maxlength="20" dir="auto" enterkeyhint="done">
           <select id="sAge">${AGES.map((a) => `<option value="${a.id}">${a.label}</option>`).join("")}</select>
-          <button class="plus" title="הוסף">+</button>
+          <button class="plus" title="הוספה">+</button>
         </form>
         <div class="err" id="sErr"></div>
         <div class="plist" id="sPlayers"></div>
@@ -49,7 +50,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
           מספר קבוצות
           <div class="stepper"><button id="sTMinus">−</button><span id="sTCount"></span><button id="sTPlus">+</button></div>
           <div class="sp"></div>
-          <button class="btn2" id="sShuffle">🎲 ערבב קבוצות</button>
+          <button class="btn2" id="sShuffle">🎲 ערבוב קבוצות</button>
         </div>
       </section>
       <section class="card" id="sGame"></section>
@@ -199,7 +200,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       const st = s.settings;
       const sw = (key, on) => `<button class="switch" role="switch" data-sw="${key}" aria-checked="${on}"></button>`;
       sheet.innerHTML = `<div class="box">
-        <h2>⚙️ הגדרות <span class="sp"></span><button class="hbtn" data-close title="סגור">✕</button></h2>
+        <h2>⚙️ הגדרות <span class="sp"></span><button class="hbtn" data-close title="סגירה">✕</button></h2>
         <h3>טיימר</h3>
         <p class="hint2">זמן לכל מילה. בתור של כמה מילים הזמן מוכפל (למשל 45 ש׳ × 3 מילים = 2:15)</p>
         <div class="row">טיימר פעיל ${sw("timerOn", st.timerOn)}</div>
@@ -209,7 +210,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
         <h3>קטגוריות מילים</h3>
         <div class="chips">${CATEGORIES.map((c) => `<button class="tog ${st.categories.includes(c.id) ? "on" : ""}" data-cat="${c.id}">${c.label}</button>`).join("")}</div>
         <h3>טלוויזיה</h3>
-        <div class="row">הצג את הקטגוריה כרמז ${sw("showCategory", st.showCategory)}</div>
+        <div class="row">הקטגוריה כרמז ${sw("showCategory", st.showCategory)}</div>
         <div class="row">טלוויזיה במצב כהה ${sw("tvDark", st.tvDark)}</div>
         <h3>מצב מטורף – אילו הפתעות</h3>
         <div class="chips">${TWISTS.map((t) => `<button class="tog ${st.twists[t.id] ? "on" : ""}" data-tw="${t.id}">${t.icon} ${t.label}</button>`).join("")}</div>
@@ -254,10 +255,12 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       } else if (t.dataset.reset) {
         const r = t.dataset.reset;
         const q = { players: "למחוק את כל השחקנים?", words: "להחזיר את כל המילים לחפיסה?", all: "איפוס מלא: שחקנים, מילים וגלריה. בטוחים?" }[r];
-        if (!confirm(q)) return;
-        commit(r === "players" ? resetPlayers(s) : r === "words" ? resetWords(s) : resetAll(s));
-        toast("✔ אופס");
-        draw();
+        ask(q, { yes: "כן, לאפס", icon: "🧹" }).then((y) => {
+          if (!y) return;
+          commit(r === "players" ? resetPlayers(s) : r === "words" ? resetWords(s) : resetAll(s));
+          toast("✔ אופס");
+          draw();
+        });
         return;
       }
       commit(n);
@@ -270,7 +273,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
     const v = await serverVersion();
     if (!v) toast("אין חיבור לשרת – נסו שוב");
     else if (v === VERSION) toast("✔ זו הגרסה האחרונה (" + v + ")");
-    else { toast("נמצאה גרסה " + v + " – מעדכן…"); hardRefresh(); }
+    else { toast("נמצאה גרסה " + v + " – מעדכנים…"); hardRefresh(); }
   }
 
   // ---------- render ----------
@@ -279,7 +282,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
     $("sPCount").textContent = `${s.players.length} / ${MAX_PLAYERS}`;
     $("sPlayers").innerHTML = s.players.length
       ? s.players.map((p) => `<div class="prow" data-pid="${p.id}"><button class="pi ${p.icon ? "" : "empty"}" title="החלפת חיה">${p.icon || "🙂"}</button><span class="n" dir="auto">${p.name ? esc(p.name) : '<i class="noname">(בלי שם)</i>'}</span>
-          <button class="age" title="שנה גיל">${ageLabel(p.age)}</button><button class="x" title="הסר">✕</button></div>`).join("")
+          <button class="age" title="שינוי גיל">${ageLabel(p.age)}</button><button class="x" title="הסרה">✕</button></div>`).join("")
       : `<div class="empty">עוד אין שחקנים. כתבו שם ולחצו +</div>`;
 
     const byId = new Map(s.players.map((p) => [p.id, p]));

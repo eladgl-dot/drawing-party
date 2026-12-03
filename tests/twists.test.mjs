@@ -57,8 +57,9 @@ test("wobbleOffset: wave across the direction of the line, size limited", () => 
 
 test("rainbowAt: colour and width change over time", () => {
   const a = rainbowAt(0), b = rainbowAt(400);
-  assert.match(a.c, /^hsl\(/);
   assert.notEqual(a.c, b.c);
+  // Firebase rules accept a colour of at most 9 characters: a plain #rrggbb always fits.
+  for (let t = 0; t < 20000; t += 53) assert.match(rainbowAt(t).c, /^#[0-9a-f]{6}$/);
   for (let t = 0; t < 10000; t += 137) { const w = rainbowAt(t).w; assert.ok(w >= 0.003 && w <= 0.02, String(w)); }
 });
 

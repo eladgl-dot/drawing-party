@@ -9,6 +9,7 @@ import { FLAME, SNOW } from "./icons.js";
 import { CATEGORIES, TWISTS, playingTeams, playerLabel } from "./setup.js";
 import { pickTwist } from "./twists.js";
 import { confetti, burst, createSounds } from "./fx.js";
+import { ask, asking, closeAsk } from "./dialog.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const catLabel = (id) => (CATEGORIES.find((c) => c.id === id) || { label: "" }).label;
@@ -20,7 +21,7 @@ export const mmss = (ms) => {
 };
 const COUNT_MS = 3000;
 
-export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, setTwist = () => {}, pauseTwist = () => {}, stopGesture = () => {}, hasTv = () => true }) {
+export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, setTwist = () => {}, resetTools = () => {}, pauseTwist = () => {}, stopGesture = () => {}, hasTv = () => true }) {
   // ---------- DOM ----------
   const draw = document.getElementById("drawScreen");
   draw.insertAdjacentHTML("beforeend", `
@@ -41,7 +42,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     <div class="gscr" id="gPass" hidden>
       <div class="sub">תנו את הטאבלט ל־</div><div class="who" id="gPassWho"></div>
       <div class="sub" id="gPassSub"></div>
-      <button class="go" id="gReady">אני מוכן!</button>
+      <button class="go" id="gReady">▶ יאללה, מתחילים!</button>
     </div>
     <div class="gscr" id="gCount" hidden><div class="num" id="gCountNum">3</div><div class="sub" id="gCountWord"></div><div class="twbig" id="gCountTw" hidden></div></div>
     <button class="act gpause" id="gPause" title="הפסקה ותפריט" hidden>⏸ הפסקה</button>
@@ -56,7 +57,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
         <button class="go" id="gResume">▶ המשך</button>
         <button class="linkbtn" id="gNoTv" hidden>המשך בלי טלוויזיה</button>
         <label><span>רמז קטגוריה בטלוויזיה</span><input type="checkbox" id="gOptCat"></label>
-        <label><span>כפתורי חם/קר</span><input type="checkbox" id="gOptHot"></label>
+        <label><span>🔥🧊 כפתורי חם/קר</span><input type="checkbox" id="gOptHot"></label>
         <label><span>טלוויזיה כהה</span><input type="checkbox" id="gOptDark"></label>
         <button class="btn2" id="gQuit">🏁 סיום המשחק והצגת המנצחים</button>
         <button class="btn2" id="gExit">🏠 יציאה לתפריט הראשי</button>
@@ -181,6 +182,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     only(null);
     setDrawUi(true);
     pauseAt = 0;
+    resetTools();
     setTwist(twist, { at: twAt, state: () => ({ timerOn, dur, ends, left, twAt, pauseAt, scr: phase === "pause" ? "pause" : "draw" }) });
     openCanvas(cvId(turn.cur));
     showTurn();
@@ -233,6 +235,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   }
 
   function endTurn() {
+    closeAsk();
     if (phase !== "draw" && phase !== "pause") return;
     clearInterval(tick);
     stopGesture();                                // a finger still down must not draw on the finished picture
@@ -250,7 +253,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     bars($("gBars"));
     const over = runOver(run);
     const nx = over ? null : run.turns[run.index];
-    $("gNext").textContent = over ? "זה היה התור האחרון!" : `הבא בתור: ${fsi(player(nx.playerId).name)} (${fsi(teamInfo(nx.teamId).name)})`;
+    $("gNext").textContent = over ? "זה היה התור האחרון!" : `התור הבא: ${fsi(player(nx.playerId).name)} (${fsi(teamInfo(nx.teamId).name)})`;
     $("gContinue").textContent = over ? "🏆 לתוצאות" : "המשך";
     only("gBetween");
     sfx.play(cheersFor(result.points, n) ? "cheer" : "buzzer");
@@ -263,11 +266,12 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   function bars(el) {
     const list = scores(), max = Math.max(1, ...list.map((x) => x.score));
-    el.innerHTML = list.map((x) => `<div class="bar"><span>${esc(x.name)}</span>
+    el.innerHTML = list.map((x) => `<div class="bar"><span><bdi>${esc(x.name)}</bdi></span>
       <div class="fill" style="width:${Math.max(8, (x.score / max) * 100)}%;background:${x.color}">${iso(x.score)}</div></div>`).join("");
   }
 
   function toWin() {
+    closeAsk();
     clearInterval(tick);
     setTwist(null);
     phase = "win";
@@ -286,6 +290,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   }
 
   function exit() {
+    closeAsk();
     stopConfetti();
     setTwist(null);
     clearInterval(tick);
@@ -360,16 +365,16 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   };
   $("gSkip").onclick = () => phase === "draw" && moveTo(skip(turn));
   $("gBack").onclick = () => phase === "draw" && moveTo(back(turn));
-  $("gEnd").onclick = () => { if (phase === "draw" && confirm("לסיים את התור?")) endTurn(); };
+  $("gEnd").onclick = () => { if (phase === "draw") ask("לסיים את התור?", { yes: "⏹ כן, לסיים", icon: "⏹" }).then((y) => { if (y && phase === "draw") endTurn(); }); };
   $("gHot").onclick = () => hotCold("hot");
   $("gCold").onclick = () => hotCold("cold");
   $("gPause").onclick = pause;
   $("gResume").onclick = resume;
   $("gQuit").onclick = () => {
     const q = pausedFrom === "draw" ? "לסיים את המשחק עכשיו? התור הזה לא ייספר" : "לסיים את המשחק עכשיו ולהציג את המנצחים?";
-    if (confirm(q)) toWin();
+    ask(q, { yes: "🏁 כן, לסיים", icon: "🏁" }).then((y) => { if (y) toWin(); });
   };
-  $("gExit").onclick = () => { if (confirm("לצאת לתפריט הראשי? המשחק הזה ייגמר בלי תוצאות")) exit(); };
+  $("gExit").onclick = () => ask("לצאת לתפריט הראשי? המשחק הזה ייגמר בלי תוצאות", { yes: "🏠 כן, לצאת", icon: "🏠" }).then((y) => { if (y) exit(); });
   $("gNoTv").onclick = () => { noTvOk = true; showTvWarning(); };
   $("gContinue").onclick = () => (runOver(run) ? toWin() : toPass());
   $("gAgain").onclick = () => {
@@ -434,8 +439,13 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   function guardOff() { guarded = false; }
   addEventListener("popstate", () => {
     if (!guarded) return;
-    if (confirm("לצאת מהמשחק?")) exit();
-    else history.pushState({ dp: "game" }, "");
+    history.pushState({ dp: "game" }, "");         // stay until the answer is "yes"
+    if (asking()) return;                          // back pressed again while asking: one question is enough
+    ask("לצאת מהמשחק?", { yes: "🏠 כן, לצאת", icon: "🏠" }).then((y) => {
+      if (!y || !guarded) return;
+      exit();
+      history.back();                              // drop the entry pushed above, so "back" leaves the app as before
+    });
   });
   addEventListener("beforeunload", (e) => { if (guarded) e.preventDefault(); });
 

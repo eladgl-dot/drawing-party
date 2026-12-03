@@ -27,6 +27,15 @@
   #toolsBtn{bottom:12px;left:50%;transform:translateX(-50%);width:76px;height:76px;border-radius:24px}
   #toolsBtn:active{transform:translateX(-50%) translateY(1px)}
   #toolsBtn .sw{display:none}
+  /* quick colours next to the tools button (owner round 7) */
+  #quick{position:fixed;bottom:21px;left:calc(50% + 52px);direction:ltr;display:flex;gap:8px;z-index:5}
+  #quick .qc{box-sizing:border-box;width:46px;height:46px;border-radius:50%;border:3px solid var(--line);box-shadow:0 2px 8px #0005;padding:0}
+  #quick .qc.on{border-color:#fff;outline:3px solid var(--accent);outline-offset:1px}
+  #quick .qc:disabled{opacity:.35}
+  @media (max-width:1150px){
+    #quick{direction:ltr;display:grid;grid-template-columns:repeat(2,36px);gap:6px;bottom:12px;left:calc(50% + 48px)}
+    #quick .qc{width:36px;height:36px}
+  }
   .corner{position:fixed;top:12px;left:12px;display:flex;gap:8px;z-index:5;align-items:center}
   .corner .fab{position:static}
   google-cast-launcher{display:block;width:30px;height:26px;--disconnected-color:#eceaff;--connected-color:#6ee7a8}
@@ -81,7 +90,7 @@
 
 <!-- top-left: Cast + test settings -->
 <div class="corner">
-  <div class="fab" title="שדר לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
+  <div class="fab" title="שידור לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
   <button class="fab" id="setBtn" title="הגדרות בדיקה">⚙️</button>
   <span class="tvpill bad" id="syncErr" hidden title="ציור לא הגיע לטלוויזיה. בדקו את החיבור לאינטרנט">⚠️ לא מסונכרן</span>
 </div>
@@ -103,13 +112,14 @@
     </select>
   </label>
   <span class="pill" id="recastIn" hidden></span>
-  <button class="wide" id="resend" hidden>שלח שוב לטלוויזיה</button>
-  <a id="viewerLink" target="_blank">פתח מסך טלוויזיה בדפדפן</a>
+  <button class="wide" id="resend" hidden>שליחה חוזרת לטלוויזיה</button>
+  <a id="viewerLink" target="_blank">פתיחת מסך הטלוויזיה בדפדפן</a>
   <span class="muted">הגדרות זמניות לבדיקה (שלב 1)</span>
 </div>
 
 <!-- top-right: tools -->
 <button class="fab" id="toolsBtn" title="כלים"><span id="toolIcon"></span><span class="sw" id="toolColor"></span></button>
+<div id="quick"></div>
 <div class="pop" id="toolsPop" hidden>
   <h4>כלי</h4>
   <div class="grid" id="toolGrid">
@@ -137,8 +147,8 @@
 
 <!-- bottom -->
 <div class="side r">
-  <button class="act" id="undo" disabled title="מבטל את הפעולה האחרונה">↶ צעד אחורה</button>
-  <button class="act" id="clear">🗑️ נקה</button>
+  <button class="act" id="clear">🗑️ ניקוי</button>
+  <button class="act" id="undo" disabled title="ביטול הפעולה האחרונה">↶ צעד אחורה</button>
 </div>
 <div class="side l">
   <button class="act" id="home" title="חזרה להגדרות">🏠</button>
@@ -156,6 +166,7 @@ import { hitItem, MODEL_W, MODEL_H } from "./js/geom.js";
 import { initSetupScreen } from "./js/setup-screen.js";
 import { initPlay } from "./js/play.js";
 import { VERSION, serverVersion, hardRefresh, registerServiceWorker } from "./js/version.js";
+import { ask } from "./js/dialog.js";
 import { toolIcon } from "./js/icons.js";
 import { runHowto, HOWTO_MS } from "./js/howto.js";
 import { twistTools, noUndo, snapPoint, gridWalk, PIXEL, wobbleOffset, rainbowAt, shrinkFrame, clampTo, boardFx, shrinkProgress } from "./js/twists.js";
@@ -241,7 +252,7 @@ function startHowto() {
   }
   ui.innerHTML = `<div class="hbox"><h3>📺 אין טלוויזיה מחוברת</h3><p>ההסבר מוצג בטלוויזיה. לחבר אותה עכשיו, או להציג את ההסבר כאן בטאבלט?</p>
     <div class="hbtns"><div class="go castgo">📺 חיבור לטלוויזיה<google-cast-launcher></google-cast-launcher></div>
-    <button class="b2" id="hHere">הצג בטאבלט</button><button class="b2" id="hNo">ביטול</button></div></div>`;
+    <button class="b2" id="hHere">הצגה בטאבלט</button><button class="b2" id="hNo">ביטול</button></div></div>`;
   howtoWaitTv = true;
   ui.querySelector("#hNo").onclick = () => { howtoWaitTv = false; closeHowto(); };
   ui.querySelector("#hHere").onclick = () => {
@@ -320,7 +331,25 @@ relay.onError((e) => {
 // ================= tools state + pop-up =================
 const PALETTE = ["#1f2140", "#ffffff", "#9aa0a6", "#8b5a2b", "#ff5a5f", "#ff9f1c", "#ffd23f",
                  "#22b573", "#00c2c7", "#2d9cff", "#7b5cff", "#ff77c8", "#000000"];
-const st = { tool: "brush", color: PALETTE[0], brushN: 4, eraseN: 16, shape: "ellipse" };
+const TOOL_START = { tool: "brush", color: PALETTE[0], brushN: 4, eraseN: 16, shape: "ellipse" };
+const st = { ...TOOL_START };
+// Quick colours beside the tools button: black, red, blue, green (owner answer 29A).
+const QUICK = [["#1f2140", "שחור"], ["#ff5a5f", "אדום"], ["#2d9cff", "כחול"], ["#22b573", "ירוק"]];
+for (const [c, name] of QUICK) {
+  const b = Object.assign(document.createElement("button"), { className: "qc", title: name });
+  b.dataset.c = c; b.style.background = c;
+  $("quick").append(b);
+}
+$("quick").onclick = (e) => {
+  const b = e.target.closest("[data-c]");
+  if (!b || b.disabled) return;
+  const ok = twistTools(twist);                     // "shapes only" has no brush: keep its tool, change the colour only
+  if ((st.tool === "erase" || st.tool === "strokeErase") && (!ok || ok.includes("brush"))) st.tool = "brush";
+  closePops();
+  setColor(b.dataset.c);
+};
+/** A new turn starts with the plain brush (owner round 7): the next player never inherits an eraser or a colour. */
+function resetTools() { toolBefore = null; Object.assign(st, TOOL_START); closePops(); refresh(); }
 const widthOf = (n) => n * 0.0015;                 // slider 1..30 → 0.15%..4.5% of the picture width
 const isEraser = () => st.tool === "erase";
 
@@ -347,6 +376,7 @@ function refresh() {
   for (const b of $("toolGrid").children) b.classList.toggle("on", b.dataset.tool === st.tool);
   for (const b of $("shapes").children) b.classList.toggle("on", b.dataset.shape === st.shape);
   for (const b of $("colors").querySelectorAll("button")) b.classList.toggle("on", b.dataset.c === st.color);
+  for (const b of $("quick").children) b.classList.toggle("on", b.dataset.c === st.color && st.tool !== "erase" && st.tool !== "strokeErase");
   custom.classList.toggle("on", !PALETTE.includes(st.color));
   $("shapeRow").hidden = st.tool !== "shape";
   const usesWidth = st.tool === "brush" || st.tool === "erase" || st.tool === "shape";
@@ -381,7 +411,7 @@ $("undo").onclick = () => {
   send({ type: "undo", target: id });
   $("undo").disabled = !nextUndo();
 };
-$("clear").onclick = () => { if (noUndo(twist) || (twist === "oneLine" && lockedCvs.has(cv))) return; if (confirm("לנקות את כל הציור?")) emit({ type: "clear", id: newId() }); };
+$("clear").onclick = () => { if (noUndo(twist) || (twist === "oneLine" && lockedCvs.has(cv))) return; const at = cv; ask("לנקות את כל הציור?", { yes: "🗑️ כן, לנקות", icon: "🗑️" }).then((y) => { if (y && cv === at) emit({ type: "clear", id: newId() }); }); };
 $("zoomBadge").onclick = () => { board.resetView(); showZoom(); };
 const showZoom = () => {
   $("zoomBadge").hidden = board.view.s <= 1.01;
@@ -406,6 +436,7 @@ function setTwist(id, info = null) {
   if (allowed && !allowed.includes(st.tool)) st.tool = allowed[0];
   if (twist === "shapesOnly" && st.shape === "line") st.shape = "ellipse";
   $("toolsBtn").disabled = twist === "rainbow";
+  for (const b of $("quick").children) b.disabled = twist === "rainbow";
   $("bgBtn").disabled = noUndo(twist);             // a background change could not be taken back
   board.setFx(boardFx(twist));
   $("twFrame").hidden = twist !== "shrink";
@@ -632,7 +663,7 @@ for (const [id, def] of [["tvMode", "awake"], ["recast", "0"]]) {
 
 const castText = {
   loading: "טוען Cast…", unavailable: "Cast לא זמין בדפדפן הזה (צריך Chrome)", "no-devices": "אין מכשירי Cast ברשת",
-  ready: "מוכן לשידור", connecting: "מתחבר…", casting: "📺 משדר ל־", error: "שגיאה: ",
+  ready: "אפשר לשדר", connecting: "מתחברים…", casting: "📺 משדר ל־", error: "שגיאה: ",
 };
 let castCtl = null;                           // initCast reports status before it returns
 castCtl = initCast({
@@ -688,7 +719,7 @@ try {
   bank = (await res.json()).words;
 } catch (e) { console.warn("word list failed", e); toast("רשימת המילים לא נטענה – רעננו את הדף"); }
 play = initPlay({
-  relay, bank, toast, showScreen, openCanvas, forgetCanvases, setTwist, pauseTwist: (on) => board.pauseFx(on), stopGesture: () => cancelGesture(),
+  relay, bank, toast, showScreen, openCanvas, forgetCanvases, setTwist, resetTools, pauseTwist: (on) => board.pauseFx(on), stopGesture: () => cancelGesture(),
   hasTv: () => !window.__dpNoTv && (relay.mode === "local" || !!(castCtl && castCtl.isCasting())),   // __dpNoTv: tests
   getSetup: () => setupScreen.setup, updateSetup: (s) => setupScreen.update(s),
 });

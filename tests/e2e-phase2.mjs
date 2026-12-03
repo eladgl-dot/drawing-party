@@ -12,6 +12,7 @@ const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} $
 
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
+await ctx.addInitScript(() => { window.__dpAutoYes = true; });   // in-app yes/no questions answer "yes"
 await ctx.addInitScript(() => localStorage.setItem("dp.howtoSeen", "1"));   // no first-visit pop-up in tests
 const page = await ctx.newPage();
 const errors = [];
@@ -41,7 +42,7 @@ ok("new players fill the smallest team", JSON.stringify(await teamSizes()) === "
 ok("name box is cleared after adding", (await page.inputValue("#sName")) === "");
 
 await add("נועה", "adult");
-ok("duplicate name refused", (await page.textContent("#sErr")).includes("כבר יש"));
+ok("duplicate name refused", (await page.textContent("#sErr")).includes("כבר ברשימה"));
 await add("   ", "adult");
 ok("empty name refused", (await page.textContent("#sErr")).includes("כתבו שם"));
 

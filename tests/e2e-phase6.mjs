@@ -20,6 +20,7 @@ function watchErrors(p, tag) {
 }
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
+await ctx.addInitScript(() => { window.__dpAutoYes = true; });   // in-app yes/no questions answer "yes"
 await ctx.addInitScript(() => localStorage.setItem("dp.howtoSeen", "1"));
 const tab = await ctx.newPage(); watchErrors(tab, "tablet");
 const ALL = ["oneLine", "rainbow", "shrink", "upside", "blackout", "shapesOnly", "fading", "quake", "spotlight", "pixel", "gravity", "wobbly"];
@@ -115,6 +116,8 @@ await stroke(0.1, 0.5, 0.9, 0.5, 24, 40);
 const rb = await tvItems();
 ok("rainbow: one finger stroke comes out in several colours", rb.length >= 3 && new Set(rb.map((x) => x.c)).size >= 3, rb.map((x) => x.c).join(" "));
 ok("rainbow: width changes too", new Set(rb.map((x) => x.w.toFixed(4))).size >= 2);
+ok("rainbow: colours fit the Firebase rule (#rrggbb, at most 9 characters)", rb.every((x) => /^#[0-9a-f]{6}$/.test(x.c)), rb.map((x) => x.c).join(" "));
+ok("rainbow: quick colours off", await T(() => [...document.querySelectorAll("#quick .qc")].every((b) => b.disabled)));
 await shot(tv, "p6-rainbow-tv"); await shot(tab, "p6-rainbow-tab");
 await endTurn();
 

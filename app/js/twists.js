@@ -50,8 +50,14 @@ export function wobbleOffset(dist, dir) {
 }
 
 // ---------- Rainbow: colour turns around the colour wheel, width breathes ----------
+// The colour is sent as #rrggbb: the Firebase rules take at most 9 characters, so "hsl(…)" was rejected and the TV showed nothing.
 export function rainbowAt(ms) {
-  return { c: `hsl(${Math.round(ms / 6) % 360} 90% 50%)`, w: 0.0115 + 0.0075 * Math.sin(ms / 700) };
+  return { c: hslHex(Math.round(ms / 6) % 360, 0.9, 0.5), w: 0.0115 + 0.0075 * Math.sin(ms / 700) };
+}
+function hslHex(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); };
+  return "#" + f(0) + f(8) + f(4);
 }
 
 // ---------- Shrinking: frame from the full picture down to 40 % ----------

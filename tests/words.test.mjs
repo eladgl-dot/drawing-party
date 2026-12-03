@@ -37,10 +37,10 @@ test("words.json: valid ages and categories, no duplicates", () => {
   assert.equal(new Set(bank.map((x) => x.w)).size, bank.length);
 });
 
-test("words.json: at least 450 per age group and 20 per age and category", () => {
+test("words.json: about 400 per age group (owner answer 31B) and 20 per age and category", () => {
   for (const a of AGES) {
     const mine = bank.filter((x) => x.age === a.id);
-    assert.ok(mine.length >= 450, `${a.id}: ${mine.length}`);
+    assert.ok(mine.length >= 380, `${a.id}: ${mine.length}`);
     for (const c of CATEGORIES) {
       const n = mine.filter((x) => x.cat === c.id).length;
       assert.ok(n >= 20, `${a.id}/${c.id}: ${n}`);
@@ -64,4 +64,16 @@ test("a whole game's worth of words without repeats (10 turns × 10 words, one c
     }
     assert.equal(new Set(used).size, used.length, a.id);
   }
+});
+
+// Round 7: the owner found foreign and obscure words (e.g. קרלינג) and far too hard words for young kids.
+test("words.json: none of the foreign or obscure words from the old lists", () => {
+  const banned = ["קרלינג", "בייסבול", "קריקט", "פוטבול אמריקאי", "סקווש", "פומה", "ברדלס", "יאק", "ניבתן", "שרקן", "אלפקה",
+    "איגואנה", "טירנוזאורוס", "ראביולי", "פומלה", "אוקאפי", "טפיר", "ארמדיל", "נרוול", "קזואר", "שפמנון", "אנשובי", "לוויתן גבן"];
+  const words = new Set(bank.map((x) => x.w));
+  assert.deepEqual(banned.filter((w) => words.has(w)), []);
+});
+
+test("words.json: kindergarten and grades 1–2 words are short (at most 3 words, like פרת משה רבנו)", () => {
+  for (const x of bank.filter((b) => b.age === "k" || b.age === "g12")) assert.ok(x.w.split(" ").length <= 3, x.w);
 });

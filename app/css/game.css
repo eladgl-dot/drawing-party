@@ -42,9 +42,12 @@
 .res span{border-radius:12px;padding:6px 14px;font-size:26px;font-weight:700}
 .res .yes{background:#123726;color:#6ee7a8} .res .no{background:#3a1d28;color:#ff9aa0}
 .bar{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:700;margin:6px 0;text-align:start}
-.bar>span{width:96px;flex:none}
+.bar>span{flex:none;white-space:nowrap}
 .bar .fill{height:40px;border-radius:12px;display:flex;align-items:center;padding:0 12px;color:#fff;font-size:29px;font-weight:800;min-width:44px}
 #gWinBars{width:min(560px,90vw)}
+#gWinBars,#gBars{display:grid;grid-template-columns:max-content 1fr;column-gap:12px;align-items:center}
+#gWinBars .bar,#gBars .bar{display:contents}
+#gWinBars .bar>span,#gWinBars .bar .fill,#gBars .bar>span,#gBars .bar .fill{margin:6px 0}
 .gscr .trophy{font-size:90px}
 .gscr .gbtns{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
 
