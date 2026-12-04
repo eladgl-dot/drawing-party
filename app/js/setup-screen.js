@@ -48,11 +48,10 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
         <h2>קבוצות <span class="count">גוררים שם לקבוצה אחרת</span></h2>
         <div class="teams" id="sTeams"></div>
         <div class="trow">
-          מספר קבוצות
-          <div class="stepper"><button id="sTMinus">−</button><span id="sTCount"></span><button id="sTPlus">+</button></div>
-          <div class="sp"></div>
-          <button class="btn2" id="sShuffle">🎲 ערבוב קבוצות</button>
+          <span>מספר קבוצות</span><div class="sp"></div>
+          <div class="stepper big"><button id="sTMinus">−</button><span id="sTCount"></span><button id="sTPlus">+</button></div>
         </div>
+        <button class="btn2 shufrow" id="sShuffle">🎲 ערבוב קבוצות</button>
       </section>
       <section class="card" id="sGame"></section>
     </main>`;

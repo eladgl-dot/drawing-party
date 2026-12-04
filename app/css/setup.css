@@ -169,3 +169,18 @@
 .tpick .cl button{width:32px;height:32px;border-radius:50%;border:2px solid #fff6;padding:0}
 .tpick .cl button.on{outline:3px solid #fff;outline-offset:2px}
 .tpick .cl button:disabled{opacity:.25}
+/* round 9: "number of teams" on its own row with big buttons (the + was cut on the tablet), shuffle under it */
+.stepper.big{flex:none}
+.stepper.big button{width:56px;height:52px;padding:0;font-size:28px}
+.stepper.big span{min-width:52px;padding:10px 6px;font-size:22px}
+.shufrow{display:block;width:100%;margin-top:10px}
+.gbtv{background:#22b573;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800;font-size:17px}
+/* round 9: the tablet is the remote of "how to play" on the TV */
+.hsheet .hremote{width:min(760px,94vw)}
+.hsheet .hprog{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:6px 0 14px}
+.hsheet .hprog i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s linear}
+.hsheet .hchips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.hsheet .hchips button{font:inherit;font-size:17px;font-weight:700;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:12px 6px;min-height:52px}
+.hsheet .hchips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.hsheet .hremote .hbtns button{min-height:52px;font-size:19px}
+.hsheet .hremote .b2:disabled{opacity:.35}

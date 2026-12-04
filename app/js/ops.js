@@ -9,12 +9,17 @@
 //   {type:"clear", id}
 //   {type:"del",   id, target:WIPE}                    Wiper twist: smear everything drawn so far (round 8). Sent as a
 //                                                     "del" so the published database rules need no change.
+//   {type:"del",   id, target:"*rain:x,y"}             Cloudy day (round 9): a raindrop at x,y (0..1) makes the ink run down.
+//   Wipes and drops are "effects": they change the pixels of what was drawn before them, in order.
 // apply() returns {kind}: "add" (draw only the new item), "append" (+item, from: first new point),
 // "bg" (background changed, ink unchanged), "rebuild" (redraw everything), "none".
 import { unflatten } from "./core.js";
 import { decodeRuns } from "./fill.js";
 
 export const WIPE = "*wipe";
+export const RAIN = "*rain:";
+/** The target of a raindrop at x, y (0..1), short enough for the database rule (≤ 40 chars). */
+export const rainTarget = (x, y) => RAIN + x.toFixed(4) + "," + y.toFixed(4);
 
 export class Model {
   constructor(defaultBg = "#ffffff") {
@@ -61,6 +66,13 @@ export class Model {
           this._push(item);
           return { kind: "wipe", item };
         }
+        if (typeof msg.target === "string" && msg.target.startsWith(RAIN)) {
+          const [x, y] = msg.target.slice(RAIN.length).split(",").map(Number);
+          if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return { kind: "none" };
+          const item = { id: msg.id, type: "rain", x, y };
+          this._push(item);
+          return { kind: "drip", item };
+        }
         this._push({ id: msg.id, type: "del", target: msg.target });
         return { kind: "rebuild" };
       case "clear":
@@ -103,8 +115,8 @@ export class Model {
       if (o.type === "clear") lastClear = i;
       if (o.type === "bg") bg = o.c;
     });
-    const layers = live.filter((o, i) => i > lastClear && (o.type === "stroke" || o.type === "shape" || o.type === "fill" || o.type === "wipe") && !deleted.has(o.id));
-    const items = layers.filter((o) => o.type !== "wipe");
+    const layers = live.filter((o, i) => i > lastClear && (o.type === "stroke" || o.type === "shape" || o.type === "fill" || o.type === "wipe" || o.type === "rain") && !deleted.has(o.id));
+    const items = layers.filter((o) => o.type !== "wipe" && o.type !== "rain");
     this._cache = { bg, items, layers, set: new Set(items) };
     return this._cache;
   }

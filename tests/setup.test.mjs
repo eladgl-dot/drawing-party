@@ -18,12 +18,12 @@ test("defaults: 2 teams, single word, timer per age, all categories and twists o
   assert.equal(s.settings.timer.k, 90);
   assert.equal(s.settings.timer.adult, 45);
   assert.deepEqual(s.settings.categories, CATEGORIES.map((c) => c.id));
-  assert.equal(Object.keys(s.settings.twists).length, 13);           // 12 + Wiper (round 8)
+  assert.equal(Object.keys(s.settings.twists).length, 18);           // 12 + Wiper (round 8) + 5 (round 9)
   assert.ok(Object.values(s.settings.twists).every(Boolean));
   assert.equal(s.settings.showCategory, false);
   assert.equal(s.settings.hotCold, true);
   assert.equal(AGES.length, 5);
-  assert.equal(TWISTS.length, 13);
+  assert.equal(TWISTS.length, 18);
 });
 
 test("add player: trimmed, joins the smallest team, validation", () => {
@@ -158,7 +158,7 @@ test("load: bad or missing data gives defaults; old saves get new settings fille
 });
 
 test("player icons: icon alone, name alone, or both; each icon once", () => {
-  assert.equal(PLAYER_ICONS.length, 10);
+  assert.equal(PLAYER_ICONS.length, 18);
   let s = defaultSetup();
   let r = addPlayer(s, "", "k", "🐶");
   assert.ok(r.ok, "icon alone is enough");
@@ -166,14 +166,14 @@ test("player icons: icon alone, name alone, or both; each icon once", () => {
   assert.deepEqual([s.players[0].name, s.players[0].icon], ["", "🐶"]);
   assert.equal(addPlayer(s, "", "k", "").error, "empty", "no name and no icon");
   assert.equal(addPlayer(s, "דנה", "k", "🐶").error, "iconTaken");
-  assert.equal(addPlayer(s, "דנה", "k", "🦖").error, "icon", "only the 10 icons");
+  assert.equal(addPlayer(s, "דנה", "k", "🐲").error, "icon", "only the listed icons");
   s = addPlayer(s, "דנה", "adult", "🐱").setup;
   s = addPlayer(s, "רון", "adult").setup;
   assert.equal(s.players[2].icon, "");
   assert.equal(playerLabel(s.players[0]), "🐶");
   assert.equal(playerLabel(s.players[1]), "🐱 דנה");
   assert.equal(playerLabel(s.players[2]), "רון");
-  assert.deepEqual(freeIcons(s).length, 8);
+  assert.deepEqual(freeIcons(s).length, 16);
   // two icon-only players are not "duplicate names"
   assert.ok(addPlayer(s, "", "k", "🐼").ok);
   // set / change / clear an icon later
@@ -185,6 +185,6 @@ test("player icons: icon alone, name alone, or both; each icon once", () => {
   const back = loadSetup(JSON.stringify(s));
   assert.deepEqual(back.players.map(playerLabel), ["🐶", "🐱 דנה", "🦊 רון"]);
   // broken saved data: unknown icon dropped; nameless + iconless player dropped
-  const bad = loadSetup(JSON.stringify({ ...s, players: [{ id: "a", name: "", icon: "🦖", age: "k" }, { id: "b", name: "x", icon: "🦖", age: "k" }] }));
+  const bad = loadSetup(JSON.stringify({ ...s, players: [{ id: "a", name: "", icon: "🐲", age: "k" }, { id: "b", name: "x", icon: "🐲", age: "k" }] }));
   assert.deepEqual(bad.players.map((p) => [p.id, p.icon]), [["b", ""]]);
 });

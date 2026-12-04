@@ -35,3 +35,39 @@ export function smearStrip(data, sw, H, carry, { pick, lay, keep } = SMEAR) {
     carry[c] = cr; carry[c + 1] = cg; carry[c + 2] = cb; carry[c + 3] = ca;
   }
 }
+
+// ---------- Cloudy day (round 9): a raindrop makes the ink under it run down ----------
+// In each column of the drop's box: some of the ink near the top (where the drop hit) is taken and laid down as a
+// streak under it, fading out – a drip. Strongest in the middle of the drop. Empty background has no ink, so a drop
+// there changes nothing (owner: "smear ANY line/shape, not the background").
+export const DRIP = { w: 22, up: 6, h: 140, hit: 26, take: 0.4, maxLen: 90 };
+
+/** Run the ink down in `data` (w × h RGBA, the drop's box; the drop hit at row `up`). */
+export function dripBox(data, w, h, { take, hit, maxLen } = DRIP) {
+  const top = Math.min(h, hit);
+  for (let x = 0; x < w; x++) {
+    const d = (x + 0.5) / w * 2 - 1, k0 = Math.max(0, 1 - d * d);   // 1 in the middle, 0 at the edges
+    if (k0 < 0.05) continue;
+    let sr = 0, sg = 0, sb = 0, sa = 0, low = -1;
+    for (let y = 0; y < top; y++) {                                  // take some ink where the drop hit
+      const i = (y * w + x) * 4, a = data[i + 3];
+      if (!a) continue;
+      const t = a * take * k0, k = t / 255;
+      sr += data[i] * k; sg += data[i + 1] * k; sb += data[i + 2] * k; sa += t;
+      data[i + 3] = a - t;
+      low = y;
+    }
+    if (sa < 1) continue;
+    const r = sr * 255 / sa, g = sg * 255 / sa, b = sb * 255 / sa;
+    const a0 = Math.min(235, sa * 0.9), len = Math.min(h - low - 1, Math.round(maxLen * (0.35 + 0.65 * k0) * Math.min(1, sa / 200)));
+    for (let j = 1; j <= len; j++) {                                 // lay it down as a fading streak
+      const i = ((low + j) * w + x) * 4, src = a0 * (1 - j / (len + 1)) / 255, dst = data[i + 3] / 255;
+      const out = src + dst * (1 - src);
+      if (out <= 0) continue;
+      data[i] = (r * src + data[i] * dst * (1 - src)) / out;
+      data[i + 1] = (g * src + data[i + 1] * dst * (1 - src)) / out;
+      data[i + 2] = (b * src + data[i + 2] * dst * (1 - src)) / out;
+      data[i + 3] = out * 255;
+    }
+  }
+}

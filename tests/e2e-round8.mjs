@@ -25,7 +25,7 @@ const watch = (p, tag) => {
 const tab = await ctx.newPage(); watch(tab, "tablet");
 const setup = { v: 2,
   players: [{ id: "pa", name: "ליב", age: "adult" }, { id: "pb", name: "נועה", age: "k" }],
-  teams: [{ id: "t1", name: "האדומים", color: "#ff5a5f", logo: "🦁", players: ["pa"] }, { id: "t2", name: "הכחולים", color: "#2d9cff", logo: "🚀", players: ["pb"] }],
+  teams: [{ id: "t1", name: "האדומים", color: "#ff5a5f", logo: "🔥", players: ["pa"] }, { id: "t2", name: "הכחולים", color: "#2d9cff", logo: "🚀", players: ["pb"] }],
   mode: "single", wordsPerTurn: 2, cycles: 1, crazy: false,
   settings: { golden: false, timerOn: true, timer: { adult: 60, k: 60 }, showCategory: false, hotCold: true, sounds: true }, usedWords: [], gallery: [] };
 await tab.goto(BASE + "?local");
@@ -64,13 +64,13 @@ await tab.click(".team[data-tid=t1] .tlogo");
 await tab.waitForSelector(".tpick", { state: "visible", timeout: 2000 });
 ok("team picker: the other team's colour is greyed out", await tab.locator(".tpick [data-color='#2d9cff']").isDisabled());
 await tab.screenshot({ path: `${OUT}/r8-tab-teampick.png` });
-await tab.click(".tpick [data-logo='🐯']");
-ok("team picker: logo chosen", (await S()).teams[0].logo === "🐯");
+await tab.click(".tpick [data-logo='🎸']");
+ok("team picker: logo chosen", (await S()).teams[0].logo === "🎸");
 await tab.click(".team[data-tid=t1] .tlogo");
 await tab.click(".tpick [data-color='#ff6fb5']");
 let s = await S();
 ok("team picker: colour chosen and the name follows it", s.teams[0].color === "#ff6fb5" && s.teams[0].name === "הוורודים", s.teams[0].name);
-ok("team card shows the logo", (await tab.textContent(".team[data-tid=t1] .tlogo")).includes("🐯"));
+ok("team card shows the logo", (await tab.textContent(".team[data-tid=t1] .tlogo")).includes("🎸"));
 
 // ---------- settings: golden word switch under "advanced" ----------
 await tab.click("#sOpenSettings");
@@ -142,6 +142,42 @@ ok("wiper: the line itself is thinned (lighter than the ink)", la > 70 && la < 2
 await tv.screenshot({ path: `${OUT}/r8-tv-wiper.png` });
 await tab.screenshot({ path: `${OUT}/r8-tab-wiper.png` });
 
+// round 9 bug "no wiper came": a finger that stays down (or whose "lift" got lost on the tablet) must not stop the wiper.
+// The sweep comes anyway and splits the line, so the TV and a rebuilt picture still match the tablet.
+const wipes = () => T(() => window.__dp.board.model.layers().filter((x) => x.type === "wipe").length);
+const w0 = await wipes();
+{
+  const b = await tab.locator("#pad").boundingBox();
+  await tab.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.85);
+  await tab.mouse.down();
+  for (let i = 0; i < 100 && (await wipes()) === w0; i++) {
+    await tab.mouse.move(b.x + b.width * (0.2 + 0.6 * ((i % 50) / 50)), b.y + b.height * (0.85 - 0.002 * i));
+    await tab.waitForTimeout(100);
+  }
+  for (let i = 0; i < 5; i++) { await tab.mouse.move(b.x + b.width * (0.3 + i * 0.05), b.y + b.height * 0.6); await tab.waitForTimeout(60); }
+  ok("wiper: comes even while the finger stays down", (await wipes()) > w0, `${w0} → ${await wipes()}`);
+  await tab.mouse.up();
+}
+await tab.waitForTimeout(1500);
+const sameAll = await T(async () => {    // the live picture equals the picture rebuilt from the ops (what the replay / gallery show)
+  const live = window.__dp.board.pixels();
+  const { createBoard } = await import("./js/board.js");
+  const fresh = createBoard(document.createElement("canvas"), { wipeMs: 0 });
+  fresh.load(window.__dp.store.get(window.__dp.cv));
+  const again = fresh.pixels();
+  let diff = 0;
+  for (let i = 0; i < live.length; i += 4) if (Math.abs(live[i] - again[i]) > 24) diff++;
+  return diff;
+});
+ok("wiper: live picture = rebuilt picture after a sweep mid-stroke", sameAll < 400, String(sameAll));
+const tvDiff = await (async () => {
+  const a = await T(() => Array.from(window.__dp.board.pixels().filter((_, i) => i % 4 === 0 && (i / 4) % 7 === 0)));
+  const v = await V(() => Array.from(window.__dp.board.pixels().filter((_, i) => i % 4 === 0 && (i / 4) % 7 === 0)));
+  let d = 0; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - v[i]) > 24) d++;
+  return d;
+})();
+ok("wiper: the TV shows the same picture as the tablet", tvDiff < 200, String(tvDiff));
+
 // give up (single word): asks, then the turn ends as missed
 await tab.click("#gGiveUp");
 await tab.waitForSelector("#gBetween", { state: "visible", timeout: 3000 });
@@ -153,7 +189,7 @@ ok("TV between turns: drawing on the right and bigger", rp.x > info.x && rp.widt
 ok("TV between turns: QR code for the video", await tv.locator("#bQr canvas").isVisible());
 const qrUrl = await tv.getAttribute("#bQr", "data-url");
 ok("QR link: clip page with session, canvas and word", /clip\.html\?s=[a-z0-9]+&c=[a-z0-9]+&w=/.test(qrUrl || ""), qrUrl);
-ok("TV between turns: team logo on the scores", (await tv.textContent("#bBars")).includes("🐯"));
+ok("TV between turns: team logo on the scores", (await tv.textContent("#bBars")).includes("🎸"));
 await tv.screenshot({ path: `${OUT}/r8-tv-between.png` });
 
 // ---------- phone clip page (same browser, local mode) ----------
@@ -166,6 +202,26 @@ const clipState = await clip.evaluate(() => ({ status: document.getElementById("
 ok("clip page: the drawing loads on the phone", clipState.ops > 0, String(clipState.ops));
 ok("clip page: the video is ready to save", clipState.href.startsWith("blob:") && /\.(mp4|webm)$/.test(clipState.name), `${clipState.status} ${clipState.name}`);
 await clip.screenshot({ path: `${OUT}/r8-phone-clip.png` });
+// round 9 bug: the saved file held only ~3 s. Play the saved file in a fresh video element and read its real length.
+const vlen = await clip.evaluate(async () => {
+  const url = document.getElementById("save").href;
+  const v = Object.assign(document.createElement("video"), { muted: true, preload: "metadata", src: url });
+  await new Promise((r) => { v.onloadedmetadata = r; v.onerror = r; setTimeout(r, 5000); });
+  const meta = v.duration;
+  if (!isFinite(v.duration)) { v.currentTime = 1e9; await new Promise((r) => { v.ondurationchange = r; setTimeout(r, 3000); }); }
+  const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  window.__clipBytes = buf;
+  const boxes = []; const dv = new DataView(buf.buffer);   // top-level MP4 boxes (moof = fragmented file)
+  for (let o = 0; o + 8 <= buf.length && boxes.length < 400;) { const n = dv.getUint32(o); const t = String.fromCharCode(...buf.slice(o + 4, o + 8)); boxes.push(t); if (n < 8) break; o += n; }
+  const count = {}; boxes.forEach((b) => count[b] = (count[b] || 0) + 1);
+  return { meta, real: v.duration, type: (await (await fetch(url)).blob()).type, boxes: count };
+});
+if (process.env.SAVE_CLIP) {        // writes a recorded file for the unit test of the MP4 fix
+  const b64 = await clip.evaluate(() => { let s = ""; const b = window.__clipRaw || window.__clipBytes; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); });
+  (await import("node:fs")).writeFileSync(process.env.SAVE_CLIP, Buffer.from(b64, "base64"));
+}
+ok("clip page: the saved video holds the whole replay (≥ 8 s) and says so in its header", vlen.real >= 8 && isFinite(vlen.meta) && vlen.meta >= 8, JSON.stringify(vlen));
+ok("clip page: the saved MP4 is one piece (no fragments a phone gallery would cut at 3 s)", vlen.type !== "video/mp4" || (!vlen.boxes.moof && vlen.boxes.mdat === 1), JSON.stringify(vlen.boxes));
 await clip.close();
 
 // ---------- turn 2 (נועה): normal word, guessed ----------
@@ -202,7 +258,7 @@ ok("gallery: thumbnails show the drawings", thumb > 50, String(thumb));
 await tab.screenshot({ path: `${OUT}/r8-tab-gallery.png` });
 await tab.click(".galcard >> nth=0");
 await tab.waitForSelector(".galbig", { state: "visible", timeout: 2000 });
-ok("gallery: big view with a QR code", await tab.locator(".galbig .gbqr canvas").isVisible());
+ok("gallery: big view – with a TV the drawing and its QR go to the TV (round 9)", (await tab.locator(".galbig .gbtv").isVisible()) && (await tv.locator("#sQr canvas").isVisible()));
 await tab.waitForTimeout(1500);
 await tab.screenshot({ path: `${OUT}/r8-tab-gallery-big.png` });
 await tab.click(".galbig [data-back]");

@@ -119,3 +119,9 @@ body.running .corner{left:164px}
 .gword.golden{background:linear-gradient(135deg,#ffe58a,#f5c518 55%,#d9a400);color:#4a3200;box-shadow:0 0 0 3px #fff5,0 4px 18px #f5c51888}
 #gCount.golden{color:#4a3200}
 #gCount.golden .num{text-shadow:0 4px 0 #fff8}
+/* round 9: limited ink bar on the tablet */
+#twInk{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:6px 12px;box-shadow:0 2px 8px #0003;font-weight:800;font-size:16px;color:#c2410c;z-index:4;white-space:nowrap;max-width:94%;flex-wrap:wrap;justify-content:center}
+#twInk b{display:block;width:180px;height:14px;border-radius:7px;background:#e6e8f2;overflow:hidden}
+#twInk b i{display:block;height:100%;background:#ff9f1c;transition:width .1s linear}
+#twInk.empty b i{background:#ff5a5f}
+#twInk em{font-style:normal}

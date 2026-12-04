@@ -186,10 +186,12 @@ import { initPlay } from "./js/play.js";
 import { VERSION, serverVersion, hardRefresh, registerServiceWorker } from "./js/version.js";
 import { ask } from "./js/dialog.js";
 import { toolIcon } from "./js/icons.js";
-import { runHowto, HOWTO_MS } from "./js/howto.js";
+import { runHowto, HOWTO_MS, CHAPTERS, chapterAt } from "./js/howto.js";
 import { openGallery } from "./js/gallery-view.js";
-import { twistTools, noUndo, snapPoint, gridWalk, PIXEL, wobbleOffset, rainbowAt, shrinkFrame, clampTo, boardFx, shrinkProgress, nextWipeDelay } from "./js/twists.js";
-import { WIPE } from "./js/ops.js";
+import { twistTools, noUndo, snapPoint, gridWalk, PIXEL, wobbleOffset, rainbowAt, shrinkFrame, clampTo, boardFx, shrinkProgress, nextWipeDelay,
+  pickPiece, workId, WORK, inkAfter, inkRefill, INK, slipPoints, SLIP } from "./js/twists.js";
+import { WIPE, rainTarget } from "./js/ops.js";
+import { createTwistFx } from "./js/twfx.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -216,8 +218,9 @@ $("sid").textContent = "משחק " + sessionId;
 const pad = $("pad"), board = createBoard(pad, { onWipe: () => play && play.sfx.play("swish") });
 // Crazy Mode overlay over the canvas: shrinking frame, 🔒 lock, blackout (Phase 6)
 const twOver = Object.assign(document.createElement("div"), { id: "twOver" });
-twOver.innerHTML = `<div id="twFrame" hidden></div><div id="twLock" hidden>🔒<span>הקו נגמר – אסור היה להרים את האצבע!</span></div><div id="twNote" hidden></div>`;
+twOver.innerHTML = `<div id="twInk" hidden><span>🖊️</span><b><i></i></b><em></em></div><div id="twFrame" hidden></div><div id="twLock" hidden>🔒<span>הקו נגמר – אסור היה להרים את האצבע!</span></div><div id="twNote" hidden></div>`;
 pad.after(twOver);
+const twFx = createTwistFx(twOver, { clouds: true });   // round 9: rain + clouds, construction workers
 let twist = null, twInfo = null, twTimer = 0;     // current twist (null = none)
 const lockedCvs = new Set();                      // One Line: canvases whose one line is done
 // The canvas sits between the top bar (word / timer), the tool bar under it and, in a game, the column of
@@ -263,6 +266,7 @@ function showGallery(focusRid = null) {
     getList: () => setupScreen.setup.gallery || [],
     async clear() { await relay.clearCanvases(); store.clear(); setupScreen.update({ ...setupScreen.setup, gallery: [] }); },
     relay, sid: sessionId, base: new URL("./", location.href).href, focusRid, toast,
+    onTv: tvThere() ? (e) => play.gallery(e) : null,   // a TV: the opened drawing and its QR go there (owner 49A)
   });
 }
 
@@ -279,14 +283,42 @@ function startHowto() {
   const tv = !window.__dpNoTv && (relay.mode === "local" || !!(castCtl && castCtl.isCasting()));
   const ui = Object.assign(document.createElement("div"), { id: "howtoUi", className: "hsheet" });
   document.body.append(ui);
-  if (tv) {                                        // on the TV; the tablet shows a stop button
-    const at = relay.now();
+  if (tv) {                                        // on the TV; the tablet is the remote (round 9, owner 53A)
+    let at = relay.now(), pauseAt = 0;
     play.howto(at);
-    ui.innerHTML = `<div class="hbox"><h3>📺 ההסבר מוצג בטלוויזיה</h3><p>כדקה אחת. אפשר לעצור בכל רגע.</p>
-      <div class="hbtns"><button class="go" id="hStop">⏹ עצירה</button></div></div>`;
-    const t = setTimeout(() => { closeHowto(); play.idle("setup"); }, HOWTO_MS + 500);
-    howtoEnd = () => clearTimeout(t);
+    ui.innerHTML = `<div class="hbox hremote"><h3>📺 ההסבר מוצג בטלוויזיה</h3>
+      <div class="hprog"><i></i></div>
+      <div class="hchips">${CHAPTERS.map((c, i) => `<button data-ch="${i}">${c.icon} ${c.label}</button>`).join("")}</div>
+      <div class="hbtns"><button class="b2" id="hPrev">▶ הקודם</button><button class="b2" id="hPause">⏸ עצירה</button><button class="b2" id="hNext">הבא ◀</button><button class="go" id="hStop">✕ סיום</button></div></div>`;
+    const tNow = () => (pauseAt || relay.now()) - at;
+    const send = () => play.howto(at, pauseAt);
+    const jump = (i) => {
+      const c = CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, i))];
+      const n = relay.now();
+      at = n - c.at; if (pauseAt) pauseAt = n;
+      send(); show();
+    };
+    const show = () => {
+      const t = tNow(), ci = chapterAt(Math.max(0, t));
+      ui.querySelectorAll("[data-ch]").forEach((b) => b.classList.toggle("on", Number(b.dataset.ch) === ci));
+      ui.querySelector(".hprog i").style.width = Math.min(100, (t / HOWTO_MS) * 100) + "%";
+      ui.querySelector("#hPause").textContent = pauseAt ? "▶ המשך" : "⏸ עצירה";
+      ui.querySelector("#hPrev").disabled = ci === 0;
+      ui.querySelector("#hNext").disabled = ci === CHAPTERS.length - 1;
+      if (t >= HOWTO_MS + 300) { closeHowto(); play.idle("setup"); }
+    };
+    const iv = setInterval(show, 250);
+    howtoEnd = () => clearInterval(iv);
+    ui.querySelector(".hchips").onclick = (e) => { const b = e.target.closest("[data-ch]"); if (b) jump(Number(b.dataset.ch)); };
+    ui.querySelector("#hPrev").onclick = () => jump(chapterAt(tNow()) - 1);
+    ui.querySelector("#hNext").onclick = () => jump(chapterAt(tNow()) + 1);
+    ui.querySelector("#hPause").onclick = () => {
+      const n = relay.now();
+      if (pauseAt) { at += n - pauseAt; pauseAt = 0; } else pauseAt = n;
+      send(); show();
+    };
     ui.querySelector("#hStop").onclick = () => { closeHowto(); play.idle("setup"); };
+    show();
     return;
   }
   ui.innerHTML = `<div class="hbox"><h3>📺 אין טלוויזיה מחוברת</h3><p>ההסבר מוצג בטלוויזיה. לחבר אותה עכשיו, או להציג את ההסבר כאן בטאבלט?</p>
@@ -513,6 +545,8 @@ function setTwist(id, info = null) {
   $("moreBtn").disabled = twist === "rainbow";
   for (const b of $("quick").children) b.disabled = twist === "rainbow";
   planWipe();
+  twFx.set(twist);
+  inkLevel = 1; $("twInk").hidden = twist !== "inkLimit"; drawInk();
   $("bgBtn").disabled = noUndo(twist);             // a background change could not be taken back
   board.setFx(boardFx(twist));
   $("twFrame").hidden = twist !== "shrink";
@@ -527,13 +561,76 @@ function setTwist(id, info = null) {
 // Wiper (round 8): the tablet decides when the blade comes (every 6–8 s) and sends it with the drawing, so the TV,
 // the replay and the gallery all show the same smear. The pause screen stops it.
 let wipeT = 0, wipeHeld = false;
+/** Send an op that changes what is already drawn (wiper sweep, raindrop, a worker's eraser). Mid-stroke the line is
+ *  split: what is drawn so far goes first, the rest continues as a new piece after it – so the tablet, the TV and a
+ *  rebuilt picture (replay, gallery) all agree. Never on the undo list. */
+function emitEffect(...msgs) {
+  const mid = gesture && gesture.kind === "stroke" ? gesture : null;
+  if (mid) flush(true);
+  for (const m of msgs) emit(m, false);
+  if (mid && mid === gesture && mid.last) {
+    mid.id = newId(); mid.ids.push(mid.id);
+    const k = strokeLook();
+    emit({ type: "start", id: mid.id, tool: st.tool, c: k.c, w: k.w });
+    pending = [mid.last];
+  }
+}
+// ---------- round 9 twists on the tablet ----------
+let rainT = 0, workT = 0, inkT = 0, inkLevel = 1;
+function planTwistTimers() {
+  clearInterval(rainT); clearInterval(workT); clearInterval(inkT); rainT = workT = inkT = 0;
+  if (wipeHeld) return;                              // the pause screen stops them
+  if (twist === "cloudy") rainT = setInterval(rainDrop, 1000);
+  if (twist === "construction") workT = setInterval(takePiece, WORK.everyMs);
+  if (twist === "inkLimit") inkT = setInterval(() => { if (!gesture && inkLevel < 1) { inkLevel = inkRefill(inkLevel, 100); drawInk(); } }, 100);
+}
+function rainDrop() {                               // ☁️ a drop that lands on ink makes it run (owner: any ink, never the background)
+  const items = board.model.visible().filter((it) => (it.type === "stroke" && it.tool !== "erase" && it.pts.length) || it.type === "shape");
+  for (let i = 0; i < 24 && items.length; i++) {
+    const it = items[Math.floor(Math.random() * items.length)];
+    let p = it.type === "stroke" ? it.pts[Math.floor(Math.random() * it.pts.length)] : [it.a[0] + (it.a[2] - it.a[0]) * Math.random(), Math.random() < 0.5 ? it.a[1] : it.a[3]];
+    p = [Math.min(1, Math.max(0, p[0] + (Math.random() - 0.5) * 0.004)), Math.min(1, Math.max(0, p[1] + (Math.random() - 0.5) * 0.004))];
+    if (board.inkAt(p[0], p[1]) > 40) { emitEffect({ type: "del", id: newId(), target: rainTarget(p[0], p[1]) }); return; }
+  }
+  if (Math.random() < 0.3) {                         // fills (and anything else): sometimes a drop anywhere – on ink it runs
+    const p = [Math.random(), Math.random()];
+    if (board.inkAt(p[0], p[1]) > 40) emitEffect({ type: "del", id: newId(), target: rainTarget(p[0], p[1]) });
+  }
+}
+function takePiece() {                              // 🚧 a worker takes a piece of a line away, on both screens (owner 58C)
+  const piece = pickPiece(board.model.visible().filter((it) => it.type === "stroke"));
+  if (!piece) return;
+  const [x, y] = piece.pts[0], id = workId(x, y, newId());
+  const c = /^#[0-9a-f]{6}$/i.test(piece.c || "") ? piece.c : "#1f2140";   // an eraser ignores its colour: it tells the TV what the worker carries
+  emitEffect({ type: "start", id, tool: "erase", c, w: piece.w }, { type: "pts", id, p: flatten(piece.pts), t: relay.now() });
+  twFx.grab(x, y, c);
+}
+function drawInk() {
+  const b = $("twInk");
+  b.querySelector("i").style.width = Math.round(inkLevel * 100) + "%";
+  b.classList.toggle("empty", inkLevel <= 0.001);
+  b.querySelector("em").textContent = inkLevel <= 0.001 ? "נגמר הדיו… מרימים את האצבע ומחכים" : "";
+}
+/** 🖊️ Limited ink: keep only the points there is ink for (from the stroke's last point). */
+function inkGate(pts) {
+  if (twist !== "inkLimit" || !gesture) return pts;
+  const out = [];
+  for (const p of pts) {
+    const last = gesture.inkLast || p;
+    const left = inkAfter(inkLevel, last, p);
+    if (inkLevel <= 0.001) break;
+    inkLevel = left; gesture.inkLast = p; out.push(p);
+  }
+  drawInk();
+  return out;
+}
 function planWipe() {
+  planTwistTimers();
   clearTimeout(wipeT); wipeT = 0;
   if (twist !== "wiper" || wipeHeld) return;
   const fire = () => {
     if (twist !== "wiper" || wipeHeld) return;
-    if (gesture) { wipeT = setTimeout(fire, 300); return; }   // mid-stroke: wait for the finger, so the TV, replay and gallery smear the same picture
-    emit({ type: "del", id: newId(), target: WIPE, t: relay.now() }, false);   // not on the undo list; t: the TV plays the swish only for a sweep happening now
+    emitEffect({ type: "del", id: newId(), target: WIPE, t: relay.now() });   // t: the TV plays the swish only for a sweep happening now
     planWipe();
   };
   wipeT = setTimeout(fire, nextWipeDelay());
@@ -579,7 +676,7 @@ let pending = [], flushTimer = null;
 function flush(final = false) {
   if (!gesture || gesture.kind !== "stroke" || !pending.length) return;
   emit({ type: "pts", id: gesture.id, p: flatten(pending), t: relay.now() }, false);
-  const last = pending[pending.length - 1];
+  const last = gesture.last = pending[pending.length - 1];
   pending = [];
   if (twist === "rainbow" && !final && performance.now() - rbAt > 200) {      // Rainbow: carry on in the next colour
     rbAt = performance.now();
@@ -629,7 +726,16 @@ function fillAt(x, y) {
   mask = dilate(mask, MODEL_W, MODEL_H);
   const runs = encodeRuns(mask, MODEL_W, MODEL_H);
   if (runs.length > MAX_FILL) { toast("השטח מפורט מדי למילוי. נסו שטח סגור יותר"); return; }
+  if (twist === "inkLimit") { if (inkLevel < INK.fill) { toast("🖊️ אין מספיק דיו למילוי"); return; } inkLevel -= INK.fill; drawInk(); }
   emit({ type: "fill", id: newId(), c: st.color, runs });
+}
+/** 🧊 Slippery ink: after the finger lifts, the line slides on in the same direction, slowing down. */
+function slide(g) {
+  const h = g.hist || [], a = h[0], b = h[h.length - 1];
+  if (!a || !b || b[1] - a[1] < 8 || performance.now() - b[1] > 120) return;     // the finger was standing still
+  const dt = b[1] - a[1], v = [(b[0][0] - a[0][0]) / dt, (b[0][1] - a[0][1]) / dt];
+  const pts = slipPoints(g.last || b[0], v), id = g.id;
+  pts.forEach((p, i) => setTimeout(() => { if (cv && store.get(cv)?.some((m) => m.id === id)) emit({ type: "pts", id, p: flatten([p]), t: relay.now() }, false); }, (i + 1) * SLIP.ms / SLIP.steps));
 }
 function toast(text) {
   const t = Object.assign(document.createElement("div"), { className: "toast", textContent: text });
@@ -663,7 +769,7 @@ pad.addEventListener("pointerdown", (e) => {
     const k = strokeLook();
     rbAt = performance.now();
     emit({ type: "start", id: gesture.id, tool: st.tool, c: k.c, w: k.w });
-    pending = twPoints([x, y], true);
+    pending = inkGate(twPoints([x, y], true));
     flush();
     clearInterval(flushTimer);
     flushTimer = setInterval(flush, 60);           // ~16 small messages per second while drawing
@@ -694,7 +800,8 @@ pad.addEventListener("pointermove", (e) => {
   if (!gesture || swallow || e.pointerId !== gesture.pid) return;
   if (gesture.kind === "stroke") {
     const co = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-    for (const ev of co.length ? co : [e]) pending.push(...twPoints(board.toNorm(ev.clientX, ev.clientY)));
+    for (const ev of co.length ? co : [e]) pending.push(...inkGate(twPoints(board.toNorm(ev.clientX, ev.clientY))));
+    if (twist === "slippery") { (gesture.hist ||= []).push([board.toNorm(e.clientX, e.clientY), performance.now()]); if (gesture.hist.length > 8) gesture.hist.shift(); }
   } else if (gesture.kind === "erase-hit") {
     strokeEraseAt(...board.toNorm(e.clientX, e.clientY));
   } else if (gesture.kind === "shape") {
@@ -715,6 +822,7 @@ function endPointer(e, cancelled = false) {
   if (!gesture || e.pointerId !== gesture.pid) return;   // another finger lifted: the drawing goes on
   if (gesture.kind === "stroke") {
     flush(true); clearInterval(flushTimer);
+    if (twist === "slippery" && !cancelled && st.tool === "brush") slide(gesture);
     if (twist === "oneLine") {                     // a palm / system cancel keeps the line, so it counts too
       lockedCvs.add(cv); $("twLock").hidden = false; $("undo").disabled = true; }
   }
@@ -722,7 +830,11 @@ function endPointer(e, cancelled = false) {
     board.setPreview(null);
     const [x0, y0, x1, y1] = gesture.a;
     if (!cancelled && (Math.abs(x1 - x0) * MODEL_W > 4 || Math.abs(y1 - y0) * MODEL_H > 4)) {
-      emit({ type: "shape", id: newId(), shape: st.shape, c: st.color, w: widthOf(st.brushN), a: gesture.a });
+      if (twist === "inkLimit" && inkLevel < INK.shape) toast("🖊️ נגמר הדיו – מרימים את האצבע ומחכים");
+      else {
+        if (twist === "inkLimit") { inkLevel -= INK.shape; drawInk(); }
+        emit({ type: "shape", id: newId(), shape: st.shape, c: st.color, w: widthOf(st.brushN), a: gesture.a });
+      }
     }
   } else if (gesture.kind === "fill") {
     if (!cancelled && Math.hypot(e.clientX - gesture.cx, e.clientY - gesture.cy) < 16) fillAt(gesture.x, gesture.y);
@@ -757,6 +869,7 @@ const castText = {
   ready: "אפשר לשדר", connecting: "מתחברים…", casting: "📺 משדר ל־", error: "שגיאה: ",
 };
 let castCtl = null;                           // initCast reports status before it returns
+function tvThere() { return !window.__dpNoTv && (relay.mode === "local" || !!(castCtl && castCtl.isCasting())); }   // __dpNoTv: tests
 castCtl = initCast({
   appId: CAST_APP_ID, namespace: CAST_NAMESPACE,
   getUrl() { if (!castSince) castSince = Date.now(); return tvUrl(); },
@@ -811,7 +924,7 @@ try {
 } catch (e) { console.warn("word list failed", e); toast("רשימת המילים לא נטענה – רעננו את הדף"); }
 play = initPlay({
   relay, bank, toast, showScreen, openCanvas, forgetCanvases, setTwist, resetTools, pauseTwist, stopGesture: () => cancelGesture(),
-  hasTv: () => !window.__dpNoTv && (relay.mode === "local" || !!(castCtl && castCtl.isCasting())),   // __dpNoTv: tests
+  hasTv: () => tvThere(),
   drawn: (id) => (store.get(id) || []).some((m) => m.type === "start" || m.type === "shape" || m.type === "fill"),
   openGallery: (rid) => showGallery(rid),
   getSetup: () => setupScreen.setup, updateSetup: (s) => setupScreen.update(s),

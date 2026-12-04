@@ -43,7 +43,7 @@ watchErrors(tv, "tv");
 await tv.goto(await tab.getAttribute("#viewerLink", "href"));
 await tv.waitForFunction(() => window.__dp && window.__dp.board);
 await tv.waitForTimeout(300);
-ok("TV waits while the tablet is on setup", await tv.isVisible("#wait"));
+ok("TV waits while the tablet is on setup (round 9: shows the setup – the lobby)", (await tv.isVisible("#wait")) || (await tv.isVisible("#scrLobby")));
 
 const T = (fn, arg) => tab.evaluate(fn, arg);
 const V = (fn, arg) => tv.evaluate(fn, arg);
@@ -187,7 +187,7 @@ const used = await T(() => window.__dp.setupScreen.setup.usedWords);
 ok("used words saved in the setup", [...w1, ...w2].every((w) => used.includes(w)), used.length + "");
 
 await tab.click("#gToSetup");
-await tv.waitForSelector("#wait", { state: "visible", timeout: 3000 });
+await tv.waitForFunction(() => !document.getElementById("wait").hidden || !document.getElementById("scrLobby").hidden, null, { timeout: 3000 });   // round 9: the TV shows the setup (lobby)
 ok("back to setup: TV waits again", await tab.isVisible("#setup"));
 
 // ---------- one player is enough ----------
@@ -218,20 +218,20 @@ await shot(tab, "p3-tablet-pause-menu");
 await tab.click("#gExit");
 await tab.waitForSelector("#setup", { state: "visible", timeout: 3000 }).catch(() => {});
 ok("🏠 exit returns to the main menu", (await tab.isVisible("#setup")) && !(await T(() => window.__dp.play.running)));
-await tv.waitForSelector("#wait", { state: "visible", timeout: 3000 }).catch(() => {});
-ok("exit: TV waits again", await tv.isVisible("#wait"));
+await tv.waitForFunction(() => !document.getElementById("wait").hidden || !document.getElementById("scrLobby").hidden, null, { timeout: 3000 }).catch(() => {});
+ok("exit: TV waits again (round 9: the lobby)", (await tv.isVisible("#wait")) || (await tv.isVisible("#scrLobby")));
 
 // ---------- how to play: on the TV by default; without a TV, ask and play it on the tablet ----------
 await tab.click("[data-act=how]");
 await tv.waitForSelector("#howtoBox.howto", { timeout: 3000 }).catch(() => {});
 ok("how to play: demo plays on the TV", await tv.isVisible("#howtoBox .cap"));
 ok("how to play: tablet shows a stop button", await tab.isVisible("#hStop"));
-await tv.waitForTimeout(15500);                      // into the drawing step
-ok("how to play: TV draws the house", (await tv.textContent("#howtoBox .cap")).includes("מציירים"));
+await tv.waitForTimeout(15500);                      // into the tools chapter (round 9 redo)
+ok("how to play: TV shows the tablet and its tools", (await tv.textContent("#howtoBox .cap")).includes("צבעים") && await tv.isVisible("#howtoBox .tb"));
 await shot(tv, "p3-tv-howto");
 await tab.click("#hStop");
-await tv.waitForSelector("#wait", { state: "visible", timeout: 3000 }).catch(() => {});
-ok("how to play: stop returns the TV to waiting", (await tv.isVisible("#wait")) && !(await tv.isVisible("#howtoBox")));
+await tv.waitForFunction(() => !document.getElementById("wait").hidden || !document.getElementById("scrLobby").hidden, null, { timeout: 3000 }).catch(() => {});
+ok("how to play: stop returns the TV to waiting", ((await tv.isVisible("#wait")) || (await tv.isVisible("#scrLobby"))) && !(await tv.isVisible("#howtoBox")));
 await T(() => { window.__dpNoTv = true; });
 await tab.click("[data-act=how]");
 ok("no TV: asks first", (await tab.textContent("#howtoUi")).includes("אין טלוויזיה"));

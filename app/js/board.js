@@ -2,7 +2,7 @@
 // shown scaled on a screen canvas. Used by the tablet (with zoom) and the TV (always full).
 import { Model } from "./ops.js";
 import { MODEL_W, MODEL_H } from "./geom.js";
-import { smearStrip, newCarry } from "./smear.js";
+import { smearStrip, newCarry, dripBox, DRIP } from "./smear.js";
 import { WIPE_MS } from "./twists.js";
 
 const DEFAULT_BG = "#ffffff";
@@ -87,6 +87,15 @@ export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe 
     else if (item.type === "shape") drawShape(item);
     else if (item.type === "fill") drawFill(item);
     else if (item.type === "wipe") smearCols(0, MODEL_W, newCarry(MODEL_H));
+    else if (item.type === "rain") drip(item);
+  }
+  function drip({ x, y }) {                       // Cloudy day (round 9): the ink under the drop runs down
+    const x0 = Math.max(0, Math.round(x * MODEL_W - DRIP.w / 2)), y0 = Math.max(0, Math.round(y * MODEL_H - DRIP.up));
+    const w = Math.min(MODEL_W - x0, DRIP.w), h = Math.min(MODEL_H - y0, DRIP.h);
+    if (w <= 0 || h <= 0) return;
+    const im = ictx.getImageData(x0, y0, w, h);
+    dripBox(im.data, w, h);
+    ictx.putImageData(im, x0, y0);
   }
 
   // ---------- Wiper (round 8): smear the ink right → left; on screen the blade sweeps over wipeMs ----------
@@ -96,22 +105,27 @@ export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe 
     smearStrip(im.data, x1 - x0, MODEL_H, carry);
     ictx.putImageData(im, x0, 0);
   }
-  let sweep = null;                              // {x: columns left of x are still to do, carry, t0, raf}
+  let sweep = null;                              // {x: blade position, sx: columns left of sx still to smear, carry, t0, raf}
+  function settleSweep() {                       // smear the rest now; the blade still slides on, only for the look.
+    if (!sweep || sweep.sx <= 0) return;         // Used when new ink comes during a sweep: it lies on top of the smear,
+    smearCols(0, sweep.sx, sweep.carry);         // as in a rebuilt picture (replay, gallery, a TV that joins late).
+    sweep.sx = 0;
+  }
   function finishSweep() {                       // do the rest at once (a new sweep, a new picture)
     if (!sweep) return;
     cancelAnimationFrame(sweep.raf);
-    smearCols(0, sweep.x, sweep.carry);
+    settleSweep();
     sweep = null;
   }
   function startSweep() {
     finishSweep();
     onWipe();
     if (!wipeMs) { smearCols(0, MODEL_W, newCarry(MODEL_H)); schedule(); return; }
-    sweep = { x: MODEL_W, carry: newCarry(MODEL_H), t0: performance.now(), raf: 0 };
+    sweep = { x: MODEL_W, sx: MODEL_W, carry: newCarry(MODEL_H), t0: performance.now(), raf: 0 };
     const step = () => {
       if (!sweep) return;
       const to = Math.max(0, Math.floor(MODEL_W * (1 - (performance.now() - sweep.t0) / wipeMs)));
-      smearCols(to, sweep.x, sweep.carry);
+      if (to < sweep.sx) { smearCols(to, sweep.sx, sweep.carry); sweep.sx = to; }
       sweep.x = to;
       render();
       if (to > 0) sweep.raf = requestAnimationFrame(step);
@@ -222,11 +236,19 @@ export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe 
     },
     apply(msg) {
       const r = model.apply(msg);
+      if (r.kind === "drip") {
+        if (sweep) settleSweep();
+        if (dirty) { dirty = false; rebuild(); }
+        drip(r.item);
+        schedule();
+        return r;
+      }
       if (r.kind === "wipe") {
         if (dirty) { dirty = false; rebuild(); }    // the smear must see the picture as it is now
         startSweep();
         return r;
       }
+      if (sweep && r.kind !== "none") settleSweep();   // new ink during a sweep goes on top of the finished smear
       if (r.item) touch(r.item);
       if (fx) { if (r.kind !== "none") { dirty = true; if (fxPausedAt) schedule(); else wake(); } return r; }   // the effect loop redraws
       else if (dirty) { /* a full redraw is pending and will include this item */ }
@@ -269,6 +291,12 @@ export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe 
       x.drawImage(ink, 0, 0, target.width, target.height);
     },
     /** The full picture (background + ink) as RGBA pixels, 1920x1080, for the fill bucket. */
+    /** Ink at a picture point (0..1): its alpha 0..255 (0 = background). Cloudy day: drops only count on ink. */
+    inkAt(nx, ny) {
+      if (dirty) { dirty = false; rebuild(); }
+      const x = Math.min(MODEL_W - 1, Math.max(0, Math.floor(nx * MODEL_W))), y = Math.min(MODEL_H - 1, Math.max(0, Math.floor(ny * MODEL_H)));
+      return ictx.getImageData(x, y, 1, 1).data[3];
+    },
     pixels() {
       finishSweep();                                 // a fill mid-sweep sees the finished smear, like the TV will
       if (dirty) { dirty = false; rebuild(); }       // a fill right after an undo must see the new picture

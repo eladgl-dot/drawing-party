@@ -13,18 +13,18 @@ export const AGES = [
 const AGE_IDS = AGES.map((a) => a.id);
 
 /** Player icons (owner answers 15A/16A): 10 animals, each used by one player at most. */
-export const PLAYER_ICONS = ["🐶", "🐱", "🦊", "🐸", "🐼", "🦁", "🐵", "🐰", "🐧", "🐢"];
+export const PLAYER_ICONS = ["🐶", "🐱", "🦊", "🐸", "🐼", "🦁", "🐵", "🐰", "🐧", "🐢", "🐨", "🐯", "🦄", "🐙", "🦉", "🐝", "🐬", "🦖"];   // animals: players (round 9: +8)
 /** What the game shows for a player: icon, name, or both. */
 export const playerLabel = (p) => [p.icon, p.name].filter(Boolean).join(" ");
 export const freeIcons = (s, exceptId = null) =>
   PLAYER_ICONS.filter((i) => !s.players.some((p) => p.icon === i && p.id !== exceptId));
 
 export const TEAM_DEFS = [
-  { id: "t1", name: "האדומים", color: "#ff5a5f", logo: "🦁" },
+  { id: "t1", name: "האדומים", color: "#ff5a5f", logo: "🔥" },
   { id: "t2", name: "הכחולים", color: "#2d9cff", logo: "🚀" },
-  { id: "t3", name: "הירוקים", color: "#22b573", logo: "🐲" },
-  { id: "t4", name: "הכתומים", color: "#ff9f1c", logo: "🦊" },
-  { id: "t5", name: "הסגולים", color: "#9b84ff", logo: "🦄" },
+  { id: "t3", name: "הירוקים", color: "#22b573", logo: "⚽" },
+  { id: "t4", name: "הכתומים", color: "#ff9f1c", logo: "⚡" },
+  { id: "t5", name: "הסגולים", color: "#9b84ff", logo: "👑" },
 ];
 /** Team colours to choose from (owner round 8, idea 7): the team's name follows its colour. White text must read on each. */
 export const TEAM_COLORS = [
@@ -32,7 +32,7 @@ export const TEAM_COLORS = [
   { color: "#ff6fb5", name: "הוורודים" },
   { color: "#14b8a6", name: "הטורקיזים" },
 ];
-export const TEAM_LOGOS = ["🦁", "🚀", "🐲", "🦊", "🦄", "🐯", "🐼", "⚡", "🔥", "🌈", "👑", "🍕"];
+export const TEAM_LOGOS = ["🔥", "🚀", "⚽", "⚡", "👑", "🌈", "🍕", "🎸", "💎", "🌪️", "🎯", "🛸"];   // things, never animals: animals are player icons (round 9)
 
 export const CATEGORIES = [
   { id: "animals", label: "חיות" }, { id: "food", label: "אוכל" }, { id: "objects", label: "חפצים" },
@@ -55,6 +55,11 @@ export const TWISTS = [
   { id: "gravity", icon: "🍎", label: "כוח משיכה", desc: "הקווים נופלים למטה" },
   { id: "wobbly", icon: "🌀", label: "קווים רועדים", desc: "כל קו יוצא גלי" },
   { id: "wiper", icon: "🧽", label: "מגב", desc: "כל כמה שניות מגב עובר ומורח את הציור" },
+  { id: "cloudy", icon: "☁️", label: "יום מעונן", desc: "גשם מורח את הקווים ועננים מסתירים את הטאבלט" },
+  { id: "puzzle", icon: "🧩", label: "פאזל", desc: "בטלוויזיה הציור מחולק לחלקים מעורבבים" },
+  { id: "inkLimit", icon: "🖊️", label: "דיו מוגבל", desc: "הדיו נגמר – מרימים את האצבע ומחכים שיתמלא" },
+  { id: "construction", icon: "🚧", label: "בעבודה", desc: "פועלים קטנים לוקחים חלקים מהקווים" },
+  { id: "slippery", icon: "🧊", label: "דיו חלקלק", desc: "הקו ממשיך להחליק אחרי שמרימים את האצבע" },
 ];
 
 export function defaultSetup() {
@@ -275,9 +280,12 @@ export function loadSetup(json) {
       id: t.id,
       name: typeof t.name === "string" && t.name ? t.name : TEAM_DEFS[i].name,
       color: /^#([0-9a-f]{3}){1,2}$/i.test(t.color) ? t.color : TEAM_DEFS[i].color,
-      logo: TEAM_LOGOS.includes(t.logo) ? t.logo : TEAM_DEFS[i].logo,
+      logo: TEAM_LOGOS.includes(t.logo) ? t.logo : "",
       players: (Array.isArray(t.players) ? t.players : []).filter((p) => ids.has(p) && !placed.has(p) && placed.add(p)),
     }));
+  for (const t of teams) if (!TEAM_LOGOS.includes(t.logo) || teams.some((o) => o !== t && o.logo === t.logo && teams.indexOf(o) < teams.indexOf(t))) {
+    t.logo = TEAM_LOGOS.find((l) => !teams.some((o) => o.logo === l)) || t.logo;   // an old animal logo (or a repeat) → the first free one
+  }
   if (teams.length >= MIN_TEAMS) s.teams = teams;
   for (const p of s.players) if (!placed.has(p.id)) smallestTeam(s).players.push(p.id);
 

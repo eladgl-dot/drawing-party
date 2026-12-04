@@ -48,6 +48,7 @@ import { isValidSessionId } from "./js/core.js";
 import { createRelay } from "./js/relay.js";
 import { createBoard } from "./js/board.js";
 import { replaySteps, stepsDue } from "./js/replay.js";
+import { defragment } from "./js/mp4fix.js";
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -142,7 +143,11 @@ async function make() {
   await new Promise((r) => { recorder.onstop = r; recorder.stop(); });
   const mime = recorder.mimeType || type || "video/webm";
   const ext = mime.includes("mp4") ? "mp4" : "webm";
-  const blob = new Blob(chunks, { type: mime.split(";")[0] });
+  let blob = new Blob(chunks, { type: mime.split(";")[0] });
+  if (ext === "mp4") {                               // Chrome writes ~3 s pieces; phone galleries play only the first → one plain file
+    try { blob = new Blob([defragment(new Uint8Array(await blob.arrayBuffer()))], { type: "video/mp4" }); }
+    catch (e) { console.warn("mp4 fix skipped", e); }
+  }
   const url = lastUrl = URL.createObjectURL(blob);
   const name = `ציור-${(word || "מסיבת-ציורים").replace(/[\\/:*?"<>|\s]+/g, "-")}.${ext}`;
   $("vid").src = url; $("vid").hidden = false; $("cv").hidden = true;

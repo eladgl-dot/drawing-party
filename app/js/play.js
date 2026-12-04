@@ -8,7 +8,7 @@ import {
 import { addEntries } from "./gallery.js";
 import { FLAME, SNOW } from "./icons.js";
 import { CATEGORIES, TWISTS, playingTeams, playerLabel } from "./setup.js";
-import { pickTwist } from "./twists.js";
+import { nextFromBag } from "./twists.js";
 import { confetti, burst, createSounds } from "./fx.js";
 import { ask, asking, closeAsk } from "./dialog.js";
 
@@ -85,7 +85,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   // ---------- state ----------
   let snap = null;          // setup at the start of the run (teams and players stay fixed during a run)
   let run = null, rid = "", turn = null, phase = "idle";
-  let ends = 0, left = 0, timerOn = true, goAt = 0, flash = null, tick = null, lastState = null;
+  let ends = 0, left = 0, timerOn = true, goAt = 0, flash = null, tick = null, lastState = null, galleryBack = null;
   let pausedFrom = null;                  // the screen the pause menu covers: "draw" | "pass" | "between"
   let tvLost = false, noTvOk = false;     // TV disconnected / players chose to go on without it
   let hc = { hot: 0, cold: 0 };           // hot/cold presses on this word (badge on the button)
@@ -108,6 +108,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     };
   }
   function publish(st) {
+    if (st.scr !== "gallery") galleryBack = null;   // a newer screen wins over the gallery's "back"
     lastState = JSON.parse(JSON.stringify({ ...st, dark: !!settings().tvDark, debug: !!settings().debug, sounds: settings().sounds !== false, t: relay.now() }));   // no undefined for Firebase
     relay.setState(lastState);
   }
@@ -153,7 +154,10 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     const isGold = window.__dpGold ?? run.golden.includes(run.index);   // __dpGold: tests
     const gold = isGold ? Math.floor(Math.random() * r.words.length) : -1;
     turn = newTurn(r.words.map((x, i) => (i === gold ? { ...x, gold: true } : x)));
-    twist = snap.crazy ? (window.__dpTwist || pickTwist(snap.settings.twists, prevTwist)) : null;   // __dpTwist: tests
+    if (snap.crazy && !window.__dpTwist) {          // round 9 (owner 51A): a bag – every ticked twist once before repeats
+      const n = nextFromBag(snap.settings.twists, run.twBag, prevTwist);
+      run.twBag = n.bag; twist = n.id;
+    } else twist = snap.crazy ? window.__dpTwist : null;                  // __dpTwist: tests
     if (twist) prevTwist = twist;
     phase = "count";
     setDrawUi(false);
@@ -497,8 +501,21 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     get state() { return lastState; },
     sfx,
     /** "How to play" demo on the TV, starting at relay time `at` (only between games). */
-    howto(at) { if (!run) publish({ scr: "howto", at }); },
+    howto(at, pauseAt = 0) { if (!run) publish({ scr: "howto", at, pauseAt }); },
+    /** Gallery (round 9, owner 49A): show one drawing on the TV (big replay + QR); null = put the TV back as it was. */
+    gallery(e) {
+      if (e) { if (!galleryBack) galleryBack = lastState; publish({ scr: "gallery", g: e }); }
+      else if (galleryBack) { const b = galleryBack; galleryBack = null; lastState = b; relay.setState({ ...b, t: relay.now() }); }
+    },
     /** Tell the TV what the tablet shows when no game turn is running. */
-    idle(which) { if (!run) publish({ scr: which === "draw" ? "free" : "setup", cv: which === "draw" ? "free" : null }); },
+    idle(which) {
+      if (run) return;
+      if (which === "draw") { publish({ scr: "free", cv: "free" }); return; }
+      const s = getSetup();                         // round 9 (owner 60A): the TV shows the setup live – teams, logos, colours, players
+      publish({ scr: "setup", cv: null, lobby: {
+        teams: s.teams.map((t) => ({ name: t.name, color: t.color, logo: t.logo || "",
+          players: t.players.map((id) => s.players.find((p) => p.id === id)).filter(Boolean).map((p) => ({ id: p.id, l: playerLabel(p) })) })),
+        cycles: s.cycles, crazy: !!s.crazy, golden: s.settings.golden !== false, words: s.mode === "multi" ? s.wordsPerTurn : 1 } });
+    },
   };
 }

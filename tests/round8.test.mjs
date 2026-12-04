@@ -170,7 +170,7 @@ test("gallery: clip link carries session, canvas, word and player", () => {
 
 test("loadSetup: a team colour must be a colour code (no markup through localStorage)", () => {
   const raw = JSON.stringify({ v: 2, players: [], teams: [{ id: "t1", name: "א", color: "red\"><img src=x onerror=alert(1)>", players: [] }, { id: "t2", name: "ב", color: "#2d9cff", players: [] }] });
-  const s = loadSetup({ getItem: () => raw });
+  const s = loadSetup(raw);
   assert.match(s.teams[0].color, /^#[0-9a-f]{6}$/i);
   assert.equal(s.teams[1].color, "#2d9cff");
 });

@@ -84,6 +84,9 @@
   .twbig b{font-size:8vh !important;line-height:1.1} .twbig span{font-size:4.5vh !important;color:#1f2140 !important;opacity:.8 !important}
   body.tw-spot{background:#0d0e1c}
   #tvFrame{position:absolute;z-index:4;pointer-events:none;overflow:hidden}
+  #tvFx{position:absolute;z-index:4;pointer-events:none}
+  #tvPuzzle{position:absolute;z-index:3;pointer-events:none;background:#d7d9e6;border-radius:.4vh}
+  #tvPuzzle.home{z-index:60}
   #tvFrame i{position:absolute;box-shadow:0 0 0 400vw #15162ae6;border:.5vh dashed #ff9f1c;border-radius:.6vh;transition:all .2s linear}
   #scrWin{background:radial-gradient(circle at 50% 40%,#fff3d6,var(--bg) 70%)}
   body.dark #scrWin{background:radial-gradient(circle at 50% 40%,#3b2c8a,var(--bg) 70%)}
@@ -104,9 +107,23 @@
   .split .info{padding:4vh 2.4vw}
   .split h2{font-size:5.6vh}
   /* QR in the side panel, never over the drawing */
+  /* lobby (round 9) */
+  #scrLobby{justify-content:flex-start;padding:5vh 4vw 4vh;gap:3vh}
+  #lTitle{font-size:6.5vh;font-weight:900} #lTitle small{font-size:4vh;font-weight:700;opacity:.7}
+  #lTeams{display:grid;gap:2.2vw;width:100%;flex:1;min-height:0;align-items:start}
+  .lteam{border:.5vh solid var(--c);border-radius:2.4vh;padding:2vh 1.6vw;background:var(--cb);text-align:start;min-width:0;max-height:100%;overflow:hidden}
+  .lname{font-size:4.6vh;font-weight:900;color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;filter:brightness(1.25)}
+  .llogo{margin-inline-end:.6vw;filter:none}
+  .lpl{font-size:3.8vh;line-height:1.55;margin-top:1vh}
+  .lpl div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #lTeams.many .lname{font-size:3.6vh} #lTeams.many .lpl{font-size:3vh}
+  .lpl .pop{animation:lpop .9s ease-out}
+  @keyframes lpop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.18)}100%{transform:none}}
+  .lempty{opacity:.4}
+  #lSet{display:flex;gap:1.4vw;font-size:3vh;font-weight:700} #lSet span{font-size:3vh;color:var(--ink);background:var(--card);border:.3vh solid var(--line);border-radius:1.4vh;padding:.8vh 1.4vw}
   .qrbox{align-self:center;background:#fff;color:#1f2140;border-radius:1.6vh;padding:1vh 1vh .8vh;text-align:center;font-size:2.4vh;font-weight:700;
     box-shadow:0 .6vh 2vh #0004;line-height:1.2;margin-top:auto}
-  .qrbox canvas{display:block;width:19vh;height:19vh;margin:0 auto .5vh}
+  .qrbox canvas{display:block;width:30vh;height:30vh;margin:0 auto .5vh}   /* round 9: ≈30% of the height (owner 59A) */
   .split .next{margin-top:2vh}
   /* golden word: gold backdrop at the turn start, ⭐ ×2 during the turn */
   #scrCount.golden{background:radial-gradient(circle at 50% 45%,#fff3b0,#f5c518 45%,#b8860b 100%);color:#4a3200;overflow:hidden}
@@ -142,9 +159,10 @@
 <div class="cat" id="hCat" hidden></div>
 
 <div class="scr" id="wait"><b class="big">🎨 מסיבת ציורים</b><span id="waitText">מתחבר…</span></div>
+<div class="scr" id="scrLobby" hidden><div id="lTitle">🎨 מסיבת ציורים <small>– מתכוננים…</small></div><div id="lTeams"></div><div id="lSet"></div></div>
 <div class="scr" id="scrPass" hidden><span id="passTop">התור של</span><b class="fit" id="passWho"></b><span id="passSub"></span></div>
 <div class="scr" id="scrCount" hidden><div id="countGold" hidden>⭐ מילת זהב! <small>ניקוד כפול</small></div><b class="fit" id="countWho"></b><b id="countNum">3</b><div class="twbig" id="countTw" hidden></div></div>
-<div id="tvFrame" hidden></div>
+<div id="tvFrame" hidden></div><div id="tvFx"></div><canvas id="tvPuzzle" hidden></canvas>
 <div class="scr" id="scrPause" hidden><b class="big">⏸ הפסקה</b><span id="pauseScores"></span></div>
 <div class="split" id="scrBetween" hidden>
   <div class="info">
@@ -164,7 +182,7 @@
 </div>
 <div class="scr" id="scrWin" hidden><div class="trophy">🏆</div><h2 class="fit" id="winWho"></h2><div id="winBars"></div></div>
 
-<div class="dbg" id="dbg">
+<div class="dbg" id="dbg" hidden>
   <span class="pill" id="conn">מתחבר…</span>
   <span class="pill" id="lag">השהיה: –</span>
   <span class="pill" id="recv">מקלט: …</span>
@@ -185,7 +203,8 @@ import { runHowto } from "./js/howto.js";
 import { replaySteps, stepsDue } from "./js/replay.js";
 import { cheersFor } from "./js/game.js";
 import { TWISTS } from "./js/setup.js";
-import { boardFx, shrinkFrame, shrinkProgress } from "./js/twists.js";
+import { boardFx, shrinkFrame, shrinkProgress, workAt, puzzleLayout, puzzleSwap, PUZZLE } from "./js/twists.js";
+import { createTwistFx } from "./js/twfx.js";
 import { confetti, burst, createSounds } from "./js/fx.js";
 import { WIPE } from "./js/ops.js";
 import { clipUrl } from "./js/gallery.js";
@@ -203,13 +222,16 @@ let renderer = null;
 function layout() {
   const r = fitCanvas(innerWidth, innerHeight);
   Object.assign(board.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
-  const fr = document.getElementById("tvFrame");
-  if (fr) Object.assign(fr.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+  for (const id of ["tvFrame", "tvFx", "tvPuzzle"]) {
+    const fr = document.getElementById(id);
+    if (fr) Object.assign(fr.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+  }
   renderer && renderer.resize();
 }
 layout();
 renderer = createBoard(board);
 renderer.resize();
+const twFxTv = createTwistFx($("tvFx"));            // round 9: rain, construction workers
 addEventListener("resize", layout);
 
 // Uptime since the first cast (kept across timed reconnects via &since=), plus reconnect count.
@@ -318,6 +340,10 @@ const lags = [];
 function onOp(msg) {
   try { renderer.apply(msg); } catch (e) { console.warn("bad message skipped", msg, e); return; }
   if (msg.type === "del" && msg.target === WIPE && msg.t && relay.now() - msg.t < 3000) sfx.play("swish");   // Wiper: only a sweep happening now
+  if (msg.type === "pts" && msg.t && relay.now() - msg.t < 3000 && workAt(msg.id)) {    // 🚧 a worker takes this piece (only live, not on reload)
+    const it = renderer.model.layers().find((x) => x.id === msg.id);
+    twFxTv.grab(...workAt(msg.id), it ? it.c : "#1f2140");
+  }
   if (msg.type === "pts" && msg.t && msg.t >= watchedAt) {     // only strokes drawn since we opened this canvas
     const lag = relay.now() - msg.t;
     if (lag >= 0 && lag < 10000) {     // skip old chunks replayed on connect
@@ -353,10 +379,11 @@ function fitText(el, maxVh) {
   const room = innerWidth * 0.94;
   for (let i = 0; i < 8 && el.scrollWidth > room; i++) { size *= Math.min(0.97, room / el.scrollWidth); el.style.fontSize = Math.floor(size) + "px"; }
 }
-const SCREENS = ["wait", "scrPass", "scrCount", "scrPause", "scrBetween", "scrWin", "scrShow"];
+const SCREENS = ["wait", "scrLobby", "scrPass", "scrCount", "scrPause", "scrBetween", "scrWin", "scrShow"];
 function only(id) { for (const x of SCREENS) $(x).hidden = x !== id; }
+const lg = (x) => (x && x.logo ? x.logo + " " : "");      // team logo in plain text (round 9: on every TV screen)
 const logo = (x) => (x && x.logo ? `<span class="logo">${esc(x.logo)}</span>` : "");
-const scoreChips = (list) => list.map((x) => `<div class="s"><i style="background:${x.color}"></i>${logo(x)}${esc(x.name)} ${iso(x.score)}</div>`).join("");
+const scoreChips = (list) => list.map((x) => `<div class="s"><i style="background:${x.color}"></i>${logo(x)}<bdi>${esc(x.name)}</bdi> ${iso(x.score)}</div>`).join("");
 const bars = (list) => {
   const max = Math.max(1, ...list.map((x) => x.score));
   return list.map((x) => `<div class="bar"><span>${logo(x)}<bdi>${esc(x.name)}</bdi></span><div class="fill" style="width:${Math.max(8, x.score / max * 100)}%;background:${x.color}">${iso(x.score)}</div></div>`).join("");
@@ -377,14 +404,14 @@ function showQr(el, e) {
 // "How to play" demo turn: the tablet sends {scr:"howto", at}; the TV plays it from that moment.
 let howtoStop = null, howtoAt = 0;
 function showHowto(st) {
-  if (st.scr === "howto" && st.at === howtoAt && howtoStop) return;
-  if (howtoStop) { howtoStop(); howtoStop = null; document.getElementById("howtoBox")?.remove(); }
+  if (st.scr === "howto" && howtoStop) { howtoStop.sync(st); return; }   // the tablet jumped / paused (round 9)
   howtoAt = 0;
+  if (howtoStop) { howtoStop(); howtoStop = null; document.getElementById("howtoBox")?.remove(); }
   if (st.scr !== "howto") return;
   howtoAt = st.at;
   const box = Object.assign(document.createElement("div"), { id: "howtoBox" });
   document.body.append(box);
-  howtoStop = runHowto(box, { startAt: st.at, now: () => relay.now(), onEnd: () => { howtoStop = null; box.remove(); only("wait"); } });
+  howtoStop = runHowto(box, { startAt: st.at, pauseAt: st.pauseAt || 0, now: () => relay.now(), onEnd: () => { howtoStop = null; box.remove(); only("wait"); } });
 }
 relay.onState((st) => {
   S = st;
@@ -404,20 +431,21 @@ relay.onState((st) => {
   const live = st.scr === "draw" || st.scr === "pause";
   $("hud").hidden = $("hScores").hidden = !live;
   $("hCat").hidden = true;
-  $("dbg").hidden = !(st.debug || st.scr === "setup" || st.scr === "free");   // test info: waiting screens, or always in debug mode
+  $("dbg").hidden = !st.debug;                    // test info only in debug mode (owner round 9: none on the idle screen)
   if (st.scr !== "between") stopReplay();
-  if (st.scr !== "win") stopShow();
+  if ((st.scr !== "win" && st.scr !== "gallery") || (st.scr !== "gallery" && showKey.startsWith("g:"))) stopShow();   // leaving a gallery drawing: back to the screen before
   showHowto(st);
   if (st.scr === "howto") { only(null); $("dbg").hidden = true; }
+  else if (st.scr === "setup" && st.lobby && Array.isArray(st.lobby.teams) && st.lobby.teams.length) showLobby(st.lobby);
   else if (st.scr === "setup") { only("wait"); $("waitText").textContent = "מכינים את המשחק בטאבלט…"; }
   else if (st.scr === "free") only(null);
   else if (st.scr === "pass") {
     $("passWho").textContent = fsi(st.player);
-    $("passSub").textContent = `קבוצת ${fsi(st.team.name)} · סבב ${iso(st.round)} מתוך ${iso(st.rounds)}`;
+    $("passSub").textContent = `קבוצת ${lg(st.team)}${fsi(st.team.name)} · סבב ${iso(st.round)} מתוך ${iso(st.rounds)}`;
     only("scrPass");
     fitText($("passWho"), 34);
   } else if (st.scr === "count") {
-    $("countWho").textContent = fsi(st.player) + ", מתכוננים…";
+    $("countWho").textContent = lg(st.team) + fsi(st.player) + ", מתכוננים…";
     $("scrCount").classList.toggle("golden", !!st.gold);
     $("countGold").hidden = !st.gold;
     if (st.gold && fxGold !== st.goAt) { fxGold = st.goAt; sfx.play("golden"); }
@@ -438,7 +466,7 @@ relay.onState((st) => {
     $("hScores").innerHTML = scoreChips(st.scores);
     $("hCat").hidden = !st.cat || st.scr === "pause";
     $("hCat").textContent = "קטגוריה: " + (st.cat || "");
-    $("pauseScores").textContent = st.scores.map((x) => `${fsi(x.name)} ${iso(x.score)}`).join(" · ");
+    $("pauseScores").textContent = st.scores.map((x) => `${lg(x)}${fsi(x.name)} ${iso(x.score)}`).join(" · ");
     only(st.scr === "pause" ? "scrPause" : null);
     const turnKey = String(st.cv || "").replace(/w\d+$/, "");
     if (turnKey !== fxTurn) { fxTurn = turnKey; fxDone = st.done || 0; }
@@ -462,11 +490,15 @@ relay.onState((st) => {
       else sfx.play("buzzer");                       // time ran out (or the turn was ended) with words left
     }
   }
+  else if (st.scr === "gallery") {                 // round 9: a drawing opened in the tablet's gallery
+    if (st.g && st.g.cv && showKey !== "g:" + st.g.cv) { stopShow(); showKey = "g:" + st.g.cv; runShow([st.g], "🖼️ מהגלריה"); }
+    else only("scrShow");
+  }
   else if (st.scr === "win") {
     const names = st.winners.map((x) => x.name);
     const solo = st.scores.length === 1;
     $("winWho").textContent = solo ? `כל הכבוד! ${iso(st.scores[0].score)} נקודות` :
-      names.length > 1 ? "תיקו! " + names.map(fsi).join(" ו") : fsi(names[0]) + " ניצחו!";
+      names.length > 1 ? "תיקו! " + st.winners.map((x) => lg(x) + fsi(x.name)).join(" · ") : lg(st.winners[0]) + fsi(names[0]) + " ניצחו!";
     $("winWho").style.color = names.length > 1 || solo ? "" : st.winners[0].color;
     $("winBars").innerHTML = bars(st.scores);
     if (!showOn) only("scrWin");
@@ -487,7 +519,10 @@ function showFlash(k) {
 function applyTwist(tw) {
   tw = tw || null;
   if (tw === tvTwist) return;
+  if (tvTwist === "puzzle" && tw !== "puzzle") puzzleHome();
   tvTwist = tw;
+  twFxTv.set(tw);
+  if (tw === "puzzle") puzzleStart();
   board.style.transform = tw === "upside" ? "rotate(180deg)" : "";
   document.body.classList.toggle("tw-spot", tw === "spotlight");       // dark stage around the spotlight
   renderer.setFx(boardFx(tw));
@@ -497,6 +532,52 @@ function applyTwist(tw) {
   board.style.maskImage = board.style.webkitMaskImage = "";
   if (tw === "spotlight") spotlight();
   frameTick();
+}
+// ---------- 🧩 Puzzle (round 9, owner 57A): the TV picture as 3×3 shuffled tiles; two swap every 10 s; home at the end ----------
+let puzRaf = 0, puzHomeAt = 0, puzLast = null;
+function puzzleClock() {                            // ms of drawing so far (the pause stops it)
+  if (!S || !S.twAt) return 0;
+  return Math.max(0, (S.scr === "pause" && S.pauseAt ? S.pauseAt : relay.now()) - S.twAt);
+}
+function puzzleStart() { cancelAnimationFrame(puzRaf); puzHomeAt = 0; $("tvPuzzle").classList.remove("home"); $("tvPuzzle").hidden = false; puzRaf = requestAnimationFrame(puzzleDraw); }
+function puzzleHome() { puzHomeAt = performance.now(); $("tvPuzzle").classList.add("home"); cancelAnimationFrame(puzRaf); puzRaf = requestAnimationFrame(puzzleDraw); }
+function puzzleDraw() {
+  const cv = $("tvPuzzle"), W = board.width, H = board.height;
+  if (!W || !H) { puzRaf = requestAnimationFrame(puzzleDraw); return; }
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext("2d"), n = PUZZLE.n, tw = W / n, th = H / n, gap = Math.max(2, W * 0.002);
+  const seed = (S && (S.cv || S.rid)) || "p";
+  let lay, from = null, f = 1;
+  if (puzHomeAt) {                                   // the end: every tile flies from its cell to its home, turning back
+    lay = puzLast || puzzleLayout(seed, 0);
+    const t = Math.min(1, (performance.now() - puzHomeAt) / PUZZLE.homeMs);
+    f = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+    if (t >= 1) { cv.hidden = true; cv.classList.remove("home"); puzHomeAt = 0; return; }
+  } else {
+    if (tvTwist !== "puzzle") { cv.hidden = true; return; }
+    const ms = puzzleClock(), k = Math.floor(ms / PUZZLE.swapMs), into = ms - k * PUZZLE.swapMs;
+    lay = puzzleLayout(seed, k);
+    if (k > 0 && into < PUZZLE.slideMs) { from = puzzleSwap(seed, k); f = into / PUZZLE.slideMs; }
+    puzLast = lay;
+  }
+  g.fillStyle = "#d7d9e6"; g.fillRect(0, 0, W, H);
+  lay.forEach((c, cell) => {
+    let cx = cell % n, cy = Math.floor(cell / n), rot = c.rot ? Math.PI : 0;
+    if (puzHomeAt) {                                   // cell → home
+      const hx = c.tile % n, hy = Math.floor(c.tile / n);
+      cx += (hx - cx) * f; cy += (hy - cy) * f; rot *= 1 - f;
+    } else if (from && from.includes(cell)) {         // the two that swap slide past each other
+      const other = from[0] === cell ? from[1] : from[0], ox = other % n, oy = Math.floor(other / n);
+      cx = ox + (cx - ox) * f; cy = oy + (cy - oy) * f;
+    }
+    const sx = (c.tile % n) * tw, sy = Math.floor(c.tile / n) * th;
+    g.save();
+    g.translate(cx * tw + tw / 2, cy * th + th / 2);
+    g.rotate(rot);
+    g.drawImage(board, sx, sy, tw, th, -tw / 2 + gap / 2, -th / 2 + gap / 2, tw - gap, th - gap);
+    g.restore();
+  });
+  puzRaf = requestAnimationFrame(puzzleDraw);
 }
 function spotlight() {                              // a circle wandering slowly over the drawing
   const t = performance.now() / 1000;
@@ -616,6 +697,24 @@ function showBetween(st) {
   });
 }
 
+// ---------- lobby (round 9, owner 60A): the setup, live, while the tablet prepares the game ----------
+let lobbySeen = null;                               // player ids already shown: a new one pops in
+function showLobby(lb) {
+  only("scrLobby");
+  lb = { ...lb, teams: lb.teams.map((t) => ({ ...t, players: Array.isArray(t.players) ? t.players : [] })) };   // Firebase drops empty lists
+  const first = lobbySeen === null;
+  const seen = new Set(lobbySeen || []);
+  const cols = lb.teams.length;
+  $("lTeams").style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  $("lTeams").classList.toggle("many", cols >= 4);
+  $("lTeams").innerHTML = lb.teams.map((t) => `<div class="lteam" style="--c:${esc(t.color)};--cb:${/^#[0-9a-f]{6}$/i.test(t.color) ? t.color + "24" : "#ffffff10"}">
+      <div class="lname">${t.logo ? `<span class="llogo">${esc(t.logo)}</span>` : ""}<bdi>${esc(t.name)}</bdi></div>
+      <div class="lpl">${t.players.length ? t.players.map((p) => `<div class="${!first && !seen.has(p.id) ? "pop" : ""}"><bdi>${esc(p.l)}</bdi></div>`).join("") : `<div class="lempty">…</div>`}</div></div>`).join("");
+  lobbySeen = lb.teams.flatMap((t) => t.players.map((p) => p.id));
+  $("lSet").innerHTML = [lb.cycles === 1 ? "🔁 סבב אחד" : `🔁 ${iso(lb.cycles)} סבבים`, lb.words > 1 ? `📝 ${iso(lb.words)} מילים בתור` : "", lb.crazy ? "🤪 מצב מטורף" : "", lb.golden ? "⭐ מילת זהב" : ""]
+    .filter(Boolean).map((x) => `<span>${x}</span>`).join("");
+}
+
 // ---------- end of game: the winner, then a slideshow of every drawing of the game (owner 37A) ----------
 const SHOW_AFTER_MS = 9000;
 let showBoard = null, showStop = () => {}, showKey = "", showTimer = 0, showOn = false;
@@ -627,7 +726,13 @@ function planShow(st) {
   showKey = st.rid;
   showTimer = setTimeout(() => {
     if (!S || S.scr !== "win" || S.rid !== showKey) return;
+    runShow(items, "🖼️ הציורים של המשחק");
+  }, SHOW_AFTER_MS);
+}
+function runShow(items, title) {
+  {
     showOn = true;
+    $("sTitle").textContent = title;
     only("scrShow");
     if (!showBoard) showBoard = createBoard($("showCv"), { wipeMs: 300 });
     showBoard.resize();
@@ -635,9 +740,9 @@ function planShow(st) {
       begin(i) {
         const e = items[i];
         $("sWord").textContent = "❔";
-        $("sWho").innerHTML = `<i style="display:inline-block;width:2.2vh;height:2.2vh;border-radius:50%;background:${esc(e.color)};margin-inline-end:.6vw"></i><bdi>${esc(e.player)}</bdi> · <bdi>${esc(e.team)}</bdi>`;
+        $("sWho").innerHTML = `<i style="display:inline-block;width:2.2vh;height:2.2vh;border-radius:50%;background:${esc(e.color)};margin-inline-end:.6vw"></i><bdi>${esc(e.player)}</bdi> · ${e.logo ? esc(e.logo) + " " : ""}<bdi>${esc(e.team)}</bdi>`;
         $("sOk").textContent = "";
-        $("sCount").textContent = `${iso(i + 1 + " / " + items.length)}`;
+        $("sCount").textContent = items.length > 1 ? `${iso(i + 1 + " / " + items.length)}` : "";
         $("sFF").classList.remove("done");
         showQr($("sQr"), e);
       },
@@ -650,7 +755,7 @@ function planShow(st) {
         $("sFF").classList.add("done");
       },
     });
-  }, SHOW_AFTER_MS);
+  }
 }
 addEventListener("resize", () => { replayBoard && replayBoard.resize(); showBoard && showBoard.resize(); });
 

@@ -11,7 +11,7 @@ const iso = (x) => "⁦" + x + "⁩";
 const REPLAY_MS = 4000;
 
 /** Opens the gallery over the page. getList() → entries; clear() empties it (drawings and list); focusRid: open on that game. */
-export function openGallery({ getList, clear, relay, sid, base, focusRid = null, toast = () => {} }) {
+export function openGallery({ getList, clear, relay, sid, base, focusRid = null, toast = () => {}, onTv = null }) {
   document.getElementById("galUi")?.remove();
   const ui = Object.assign(document.createElement("div"), { id: "galUi", className: "gal" });
   ui.setAttribute("dir", "rtl");
@@ -74,13 +74,14 @@ export function openGallery({ getList, clear, relay, sid, base, focusRid = null,
       <div class="gbside"><b class="gbw">${e.gold ? "⭐ " : ""}<bdi>${esc(e.w)}</bdi></b>
         <span><i class="dot" style="background:${esc(e.color)}"></i><bdi>${esc(e.player)}</bdi> · <bdi>${esc(e.team)}</bdi></span>
         <span class="${e.ok ? "yes" : "no"}">${e.ok ? "✔ ניחשו" : "✖ לא ניחשו"}</span>
-        <div class="gbqr"></div><small>📲 סרקו בטלפון כדי לשמור סרטון של הציור</small>
+        ${onTv ? `<span class="gbtv">📺 מוצג בטלוויזיה</span>` : `<div class="gbqr"></div><small>📲 סרקו בטלפון כדי לשמור סרטון של הציור</small>`}
         <div class="gbbtns"><button class="btn2" data-go="${i - 1}" ${i > 0 ? "" : "disabled"}>▶ הקודם</button>
           <button class="btn2" data-again>🔁 שוב</button>
           <button class="btn2" data-go="${i + 1}" ${i < list.length - 1 ? "" : "disabled"}>הבא ◀</button></div>
         <button class="btn2" data-back>✕ חזרה לגלריה</button></div>`;
     ui.append(box);
-    box.querySelector(".gbqr").append(qrCanvas(clipUrl(base, sid, e), 240));
+    if (onTv) onTv({ cv: e.cv, w: e.w, player: e.player, team: e.team, color: e.color, logo: e.logo || "", ok: !!e.ok, gold: !!e.gold });
+    else box.querySelector(".gbqr").append(qrCanvas(clipUrl(base, sid, e), 240));
     const board = createBoard(box.querySelector("canvas"), { wipeMs: 250 });
     board.resize();
     let raf = 0, token = 0;
@@ -99,7 +100,7 @@ export function openGallery({ getList, clear, relay, sid, base, focusRid = null,
       };
       frame();
     };
-    stopBig = () => { cancelAnimationFrame(raf); box.remove(); stopBig = () => {}; };
+    stopBig = () => { cancelAnimationFrame(raf); box.remove(); stopBig = () => {}; if (onTv) onTv(null); };
     box.onclick = (ev) => {
       const b = ev.target.closest("button");
       if (!b) return;
