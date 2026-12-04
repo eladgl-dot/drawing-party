@@ -13,7 +13,7 @@ const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} $
 
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { window.__dpAutoYes = true; });   // in-app yes/no questions answer "yes"
+await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; });   // in-app yes/no questions answer "yes"
 await ctx.addInitScript(() => localStorage.setItem("dp.howtoSeen", "1"));   // no first-visit pop-up in tests
 const errors = [];
 function watchErrors(p, tag) {
@@ -177,7 +177,7 @@ ok("time up → between turns by itself", true);
 ok("time up: nothing guessed", plain(await tv.textContent("#bTitle")).includes("0 מתוך 3"));
 
 await tab.click("#gContinue");
-await tv.waitForSelector("#scrWin", { state: "visible", timeout: 3000 });
+await tv.waitForFunction(() => !document.getElementById("scrWin").hidden || !document.getElementById("scrShow").hidden, null, { timeout: 3000 });   // round 11: the slideshow is the end screen when there are drawings
 ok("winner on TV", plain(await tv.textContent("#winWho")).includes("האדומים ניצחו"));
 ok("winner on tablet", plain(await tab.textContent("#gWinWho")).includes("האדומים ניצחו"));
 await shot(tv, "p3-tv-win");
@@ -201,7 +201,7 @@ ok("1 player: only the team with a player plays", (await T(() => window.__dp.pla
 await tab.click("#gReady");
 await tab.waitForSelector("#gCount", { state: "hidden", timeout: 6000 });
 await tab.click("#gPause"); await tab.click("#gQuit");
-await tv.waitForSelector("#scrWin", { state: "visible", timeout: 3000 });
+await tv.waitForFunction(() => !document.getElementById("scrWin").hidden || !document.getElementById("scrShow").hidden, null, { timeout: 3000 });   // round 11: the slideshow is the end screen when there are drawings
 ok("1 player: end screen shows the points, not a winner", plain(await tv.textContent("#winWho")).includes("0 נקודות"));
 await tab.click("#gToSetup");
 

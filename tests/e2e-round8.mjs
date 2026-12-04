@@ -14,7 +14,7 @@ const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} $
 
 const browser = await chromium.launch({ channel: "msedge", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { localStorage.setItem("dp.howtoSeen", "1"); window.__dpAutoYes = true; });
+await ctx.addInitScript(() => { localStorage.setItem("dp.howtoSeen", "1"); window.__dpAutoYes = true; window.__dpGuessCool = 0; });
 const errors = [];
 let browserDialogs = 0;
 const watch = (p, tag) => {
@@ -234,12 +234,12 @@ await stroke(0.3, 0.3, 0.6, 0.6);
 await tab.click("#gGuessed");
 await tab.waitForSelector("#gBetween", { state: "visible", timeout: 3000 });
 await tab.click("#gContinue");
-await tv.waitForSelector("#scrWin", { state: "visible", timeout: 3000 });
+await tv.waitForFunction(() => !document.getElementById("scrWin").hidden || !document.getElementById("scrShow").hidden, null, { timeout: 3000 });   // round 11: the slideshow is the end screen
 ok("gallery: both drawings saved", (await S()).gallery.length === 2);
 
 // TV slideshow after the winner
 await tv.waitForFunction(() => window.__dp.show, null, { timeout: 12000 }).catch(() => {});
-ok("TV: slideshow of the game's drawings after the winner", await V(() => window.__dp.show) && await tv.locator("#scrShow").isVisible());
+ok("TV: the end screen is the slideshow of the game's drawings, with the winner + results on the side (round 11)", await V(() => window.__dp.show) && await tv.locator("#scrShow").isVisible() && await tv.locator("#sWin").isVisible() && (await V(() => document.querySelectorAll("#sWinBars .bar").length)) === 2);
 await tv.waitForTimeout(2500);
 ok("TV slideshow: QR for each drawing", await tv.locator("#sQr canvas").isVisible());
 await tv.screenshot({ path: `${OUT}/r8-tv-slideshow.png` });

@@ -8,6 +8,7 @@ import {
 } from "./setup.js";
 import { VERSION, serverVersion, hardRefresh } from "./version.js";
 import { ask } from "./dialog.js";
+import { hiddenWords, toggleHidden, showAllWords } from "./hidden.js";
 
 const KEY = "dp.setup";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -248,7 +249,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
         <div class="chips">${TWISTS.map((t) => `<button class="tog ${st.twists[t.id] ? "on" : ""}" data-tw="${t.id}">${t.icon} ${t.label}</button>`).join("")}</div>
         <h3>ציור</h3>
         <div class="row">הגדלה בשתי אצבעות ${sw("zoom", st.zoom)}</div>
-        <div class="row">כפתור חם/קר 🔥🧊 ${sw("hotCold", st.hotCold)}</div>
+        <div class="row">כפתורי חם/קר/מילה דומה 🔥🧊≈ ${sw("hotCold", st.hotCold)}</div>
         <div class="row">צלילים ${sw("sounds", st.sounds)}</div>
         <h3>איפוס</h3>
         <div class="resets">
@@ -259,6 +260,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
         <h3>מתקדם</h3>
         <div class="row">⭐ מילת זהב – ניקוד כפול, פעם אחת לכל קבוצה במשחק ${sw("golden", st.golden !== false)}</div>
         <div class="row">מצב בדיקה (מידע טכני על המסכים) ${sw("debug", st.debug)}</div>
+        <button class="btn2 wbtn" data-words>📚 כל המילים במשחק</button>
         <h3>גרסה</h3>
         <div class="vrow">
           <span class="v" id="sVer">גרסה <b dir="ltr">${esc(VERSION)}</b></span>
@@ -274,6 +276,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       const n = structuredClone(s), st = n.settings;
       const u = e.target.closest("[data-upd]");
       if (u) { update(u.dataset.upd); return; }
+      if (e.target.closest("[data-words]")) { openWords(); return; }
       const t = e.target.closest("[data-sw],[data-tm],[data-cat],[data-tw],[data-reset]");
       if (!t) return;
       if (t.dataset.sw) st[t.dataset.sw] = t.dataset.sw === "golden" ? st.golden === false : !st[t.dataset.sw];
@@ -300,6 +303,70 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       commit(n);
       draw();
     };
+  }
+
+  // ---------- all words (view only): level tabs, words by category, search across every level ----------
+  async function openWords() {
+    const sheet = document.createElement("div");
+    sheet.className = "sheet wsheet";
+    sheet.innerHTML = `<div class="box"><h2>📚 כל המילים <span class="sp"></span><button class="hbtn" data-close title="סגירה">✕</button></h2>
+      <p class="hint2">טוען…</p></div>`;
+    document.body.append(sheet);
+    sheet.onclick = (e) => { if (e.target === sheet || e.target.closest("[data-close]")) sheet.remove(); };
+    let bank;
+    try { bank = (await (await fetch("data/words.json")).json()).words; }
+    catch { sheet.querySelector(".hint2").textContent = "לא הצלחנו לטעון את המילים – נסו שוב"; return; }
+    const catLabel = (id) => CATEGORIES.find((c) => c.id === id)?.label || id;
+    const count = (id) => bank.filter((x) => x.age === id).length;
+    let level = AGES[0].id, q = "";
+    const box = sheet.querySelector(".box");
+    box.innerHTML = `<h2>📚 כל המילים (${bank.length.toLocaleString("he-IL")}) <span class="sp"></span><button class="hbtn" data-close title="סגירה">✕</button></h2>
+      <input class="wsearch" type="search" dir="rtl" placeholder="🔍 חיפוש מילה בכל הקבוצות…" autocomplete="off">
+      <div class="chips wtabs">${AGES.map((a) => `<button class="tog" data-lv="${a.id}">${a.label} ${count(a.id)}</button>`).join("")}</div>
+      <div class="whint"><span>לחיצה על מילה מוציאה אותה מהמשחק (רק בטאבלט הזה). לחיצה נוספת מחזירה.</span>
+        <button class="btn2" data-unhide></button></div>
+      <div class="wlist"></div>`;
+    const list = box.querySelector(".wlist"), input = box.querySelector(".wsearch"), unhide = box.querySelector("[data-unhide]");
+    let hidden = hiddenWords();
+    const chip = (x, note = "") => `<span class="ww${hidden.has(x.w) ? " off" : ""}" data-w="${esc(x.w)}">${esc(x.w)}${note}</span>`;
+    const tally = () => { unhide.textContent = `↩️ החזרת הכל (${hidden.size})`; unhide.hidden = !hidden.size; };
+    const show = () => {
+      tally();
+      box.querySelectorAll("[data-lv]").forEach((b) => b.classList.toggle("on", !q && b.dataset.lv === level));
+      if (q) {
+        const hits = bank.filter((x) => x.w.includes(q));
+        list.innerHTML = hits.length
+          ? `<h3>${hits.length} תוצאות</h3><div class="wwords">${hits.map((x) => chip(x, `<i>${ageLabel(x.age)} · ${catLabel(x.cat)}</i>`)).join("")}</div>`
+          : `<p class="hint2">לא נמצאה מילה כזאת</p>`;
+        return;
+      }
+      const mine = bank.filter((x) => x.age === level);
+      list.innerHTML = CATEGORIES.map((c) => {
+        const ws = mine.filter((x) => x.cat === c.id);
+        return ws.length ? `<h3>${c.label} · ${ws.length}</h3><div class="wwords">${ws.map((x) => chip(x)).join("")}</div>` : "";
+      }).join("");
+    };
+    input.oninput = () => { q = input.value.trim(); show(); };
+    sheet.onclick = (e) => {
+      if (e.target === sheet || e.target.closest("[data-close]")) { sheet.remove(); return; }
+      const b = e.target.closest("[data-lv]");
+      if (b) { level = b.dataset.lv; q = ""; input.value = ""; show(); box.scrollTop = 0; return; }
+      const w = e.target.closest("[data-w]");
+      if (w) {
+        const off = toggleHidden(w.dataset.w);
+        hidden = hiddenWords();
+        box.querySelectorAll(".ww").forEach((c) => { if (c.dataset.w === w.dataset.w) c.classList.toggle("off", off); });
+        tally();
+        return;
+      }
+      if (e.target.closest("[data-unhide]")) {
+        ask(`להחזיר למשחק את כל ${hidden.size} המילים שהוצאו?`, { yes: "כן, להחזיר", icon: "↩️" }).then((y) => {
+          if (!y) return;
+          showAllWords(); hidden = hiddenWords(); show(); toast("✔ כל המילים חזרו למשחק");
+        });
+      }
+    };
+    show();
   }
 
   async function update(kind) {

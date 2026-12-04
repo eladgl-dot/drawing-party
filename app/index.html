@@ -216,6 +216,7 @@ $("sid").textContent = "משחק " + sessionId;
 
 // ================= board =================
 const pad = $("pad"), board = createBoard(pad, { onWipe: () => play && play.sfx.play("swish") });
+board.setClock(() => relay.now());                // fade / fall age from when each line was drawn
 // Crazy Mode overlay over the canvas: shrinking frame, 🔒 lock, blackout (Phase 6)
 const twOver = Object.assign(document.createElement("div"), { id: "twOver" });
 twOver.innerHTML = `<div id="twInk" hidden><span>🖊️</span><b><i></i></b><em></em></div><div id="twFrame" hidden></div><div id="twLock" hidden>🔒<span>הקו נגמר – אסור היה להרים את האצבע!</span></div><div id="twNote" hidden></div>`;
@@ -544,6 +545,9 @@ function setTwist(id, info = null) {
   if (twist === "shapesOnly" && st.shape === "line") st.shape = "ellipse";
   $("moreBtn").disabled = twist === "rainbow";
   for (const b of $("quick").children) b.disabled = twist === "rainbow";
+  // A new twist always starts un-paused: a game ended from the pause menu (🏁 / 🏠) left the twist timers held, so in
+  // the next game the limited ink never refilled and the wiper / rain / workers never came (owner round 10).
+  wipeHeld = false;
   planWipe();
   twFx.set(twist);
   inkLevel = 1; $("twInk").hidden = twist !== "inkLimit"; drawInk();
@@ -727,7 +731,7 @@ function fillAt(x, y) {
   const runs = encodeRuns(mask, MODEL_W, MODEL_H);
   if (runs.length > MAX_FILL) { toast("השטח מפורט מדי למילוי. נסו שטח סגור יותר"); return; }
   if (twist === "inkLimit") { if (inkLevel < INK.fill) { toast("🖊️ אין מספיק דיו למילוי"); return; } inkLevel -= INK.fill; drawInk(); }
-  emit({ type: "fill", id: newId(), c: st.color, runs });
+  emit({ type: "fill", id: newId(), c: st.color, runs, t: relay.now() });
 }
 /** 🧊 Slippery ink: after the finger lifts, the line slides on in the same direction, slowing down. */
 function slide(g) {
@@ -833,7 +837,7 @@ function endPointer(e, cancelled = false) {
       if (twist === "inkLimit" && inkLevel < INK.shape) toast("🖊️ נגמר הדיו – מרימים את האצבע ומחכים");
       else {
         if (twist === "inkLimit") { inkLevel -= INK.shape; drawInk(); }
-        emit({ type: "shape", id: newId(), shape: st.shape, c: st.color, w: widthOf(st.brushN), a: gesture.a });
+        emit({ type: "shape", id: newId(), shape: st.shape, c: st.color, w: widthOf(st.brushN), a: gesture.a, t: relay.now() });
       }
     }
   } else if (gesture.kind === "fill") {

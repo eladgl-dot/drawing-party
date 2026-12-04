@@ -23,6 +23,14 @@ export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe 
   const fxNow = () => (fxPausedAt || performance.now()) - fxShift;
   const born = new WeakMap(), low = new WeakMap();
   const touch = (item) => born.set(item, fxNow());
+  // An op carries t (shared clock) when it was drawn. With a clock set, an item's fade / fall age starts then, so a
+  // word revisited in a multi-word turn (or a TV that joins late) shows old ink already faded / fallen, not again.
+  let clock = null;
+  function stamp(item, msg, old) {
+    if (clock && typeof msg.t === "number") born.set(item, fxNow() - Math.max(0, clock() - msg.t));
+    else if (old) born.set(item, fxNow() - 1e9);   // loaded with no time: drawn long ago
+    else touch(item);
+  }
   function lowest(it) {                          // lowest point of an item, cached until a stroke grows
     const c = low.get(it), n = it.pts ? it.pts.length : 0;
     if (c && c.n === n) return c.y;
@@ -127,7 +135,8 @@ export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe 
       const to = Math.max(0, Math.floor(MODEL_W * (1 - (performance.now() - sweep.t0) / wipeMs)));
       if (to < sweep.sx) { smearCols(to, sweep.sx, sweep.carry); sweep.sx = to; }
       sweep.x = to;
-      render();
+      render();                                  // a full redraw in render() may end the sweep (sweep = null)
+      if (!sweep) return;
       if (to > 0) sweep.raf = requestAnimationFrame(step);
       else { sweep = null; schedule(); }
     };
@@ -228,7 +237,9 @@ export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe 
     load(msgs = []) {
       if (sweep) { cancelAnimationFrame(sweep.raf); sweep = null; }
       model = new Model(bg);
-      for (const m of msgs) { try { model.apply(m); } catch (e) { console.warn("bad op skipped", m, e); } }
+      for (const m of msgs) {
+        try { const r = model.apply(m); if (r && r.item) stamp(r.item, m, true); } catch (e) { console.warn("bad op skipped", m, e); }
+      }
       Object.assign(view, { s: 1, ox: 0, oy: 0 });
       preview = null;
       dirty = true;
@@ -249,7 +260,7 @@ export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe 
         return r;
       }
       if (sweep && r.kind !== "none") settleSweep();   // new ink during a sweep goes on top of the finished smear
-      if (r.item) touch(r.item);
+      if (r.item) stamp(r.item, msg, false);
       if (fx) { if (r.kind !== "none") { dirty = true; if (fxPausedAt) schedule(); else wake(); } return r; }   // the effect loop redraws
       else if (dirty) { /* a full redraw is pending and will include this item */ }
       else if (r.kind === "add") drawItem(r.item, 0);
@@ -269,6 +280,8 @@ export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe 
     resetView() { Object.assign(view, { s: 1, ox: 0, oy: 0 }); schedule(); },
     setPreview(fn) { preview = fn; schedule(); },
     /** Crazy Mode: per-item effect fn(item, ageMs, lowestY) → {alpha, dy}, or null for none. */
+    /** The shared clock (relay.now) that ops' t is measured on; see stamp(). */
+    setClock(fn) { clock = fn || null; },
     setFx(fn) {
       fx = fn || null;
       fxPausedAt = 0; fxShift = 0;

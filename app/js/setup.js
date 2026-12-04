@@ -9,6 +9,7 @@ export const AGES = [
   { id: "g36", label: "ג׳–ו׳" },
   { id: "teen", label: "נוער" },
   { id: "adult", label: "מבוגרים" },
+  { id: "vhard", label: "קשה ממש" },          // round 12: very hard words (tools/words/vhard.txt)
 ];
 const AGE_IDS = AGES.map((a) => a.id);
 
@@ -73,7 +74,7 @@ export function defaultSetup() {
     crazy: false,
     settings: {
       timerOn: true,
-      timer: { k: 90, g12: 75, g36: 60, teen: 60, adult: 45 },   // seconds per age group
+      timer: { k: 90, g12: 75, g36: 60, teen: 60, adult: 45, vhard: 60 },   // seconds per age group
       categories: CATEGORIES.map((c) => c.id),
       showCategory: false,     // category hint on the TV
       twists: Object.fromEntries(TWISTS.map((t) => [t.id, true])),

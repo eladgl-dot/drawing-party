@@ -83,7 +83,20 @@
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .tog{padding:7px 12px;border-radius:999px;background:#262944;border:2px solid transparent;font-size:18px;color:var(--muted)}
 .tog.on{border-color:var(--accent);color:#fff;background:#2f2a5c}
-.agegrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.wbtn{margin-top:10px;font-size:18px}
+.wsheet{z-index:41}
+.wsheet .box{height:92vh;box-sizing:border-box}
+.wsheet .wsearch{width:100%;box-sizing:border-box;font:inherit;font-size:19px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:#1b1d33;color:var(--ink);margin:6px 0 10px}
+.wsheet .wtabs{position:sticky;top:34px;background:var(--card);padding:4px 0 8px;z-index:1}
+.wwords{display:flex;flex-wrap:wrap;gap:6px}
+.ww{padding:5px 11px;border-radius:10px;background:#262944;font-size:18px}
+.ww{cursor:pointer;user-select:none;border:2px solid transparent}
+.ww.off{background:#3a1d28;border-color:#ff5a5f;color:#ff9aa0;text-decoration:line-through}
+.whint{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px;margin:0 0 6px}
+.whint span{flex:1}
+.whint .btn2{white-space:nowrap;font-size:16px}
+.ww i{font-style:normal;font-size:13px;color:var(--muted);margin-inline-start:6px}
+.agegrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}   /* 6 levels incl. קשה ממש (round 12) */
 .agegrid > div{background:#262944;border-radius:12px;padding:8px;text-align:center;font-size:17px;display:flex;flex-direction:column;gap:6px;align-items:center}
 .agegrid .stepper button{padding:2px 8px}
 .agegrid .stepper span{padding:2px 4px;min-width:46px}

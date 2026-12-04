@@ -22,7 +22,8 @@ test("defaults: 2 teams, single word, timer per age, all categories and twists o
   assert.ok(Object.values(s.settings.twists).every(Boolean));
   assert.equal(s.settings.showCategory, false);
   assert.equal(s.settings.hotCold, true);
-  assert.equal(AGES.length, 5);
+  assert.equal(AGES.length, 6);                                     // + "קשה ממש" (round 12)
+  assert.equal(s.settings.timer.vhard, 60);
   assert.equal(TWISTS.length, 18);
 });
 
@@ -63,6 +64,8 @@ test("age: set and cycle", () => {
   assert.equal(s.players[0].age, "teen");
   s = cycleAge(s, id);
   assert.equal(s.players[0].age, "adult");
+  s = cycleAge(s, id);
+  assert.equal(s.players[0].age, "vhard");                    // round 12: קשה ממש after מבוגרים
   s = cycleAge(s, id);
   assert.equal(s.players[0].age, "k");
 });

@@ -36,6 +36,14 @@
   border-radius:14px;padding:10px 14px;font-size:21px}
 .gscr .menu input{width:24px;height:24px;accent-color:var(--accent)}
 .gscr .menu .go{margin-top:0}
+/* pause screen (round 10): team-coloured score chips over the playing team's colour */
+#gPauseScr{color:#fff}
+#gPauseScr .sub{margin-top:4px}
+.gscr .pchips{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;margin:12px 0 6px}
+.gscr .pchip{color:#fff;border:3px solid #fffb;border-radius:16px;padding:6px 16px;font-size:22px;font-weight:800;box-shadow:0 4px 12px #0004;text-shadow:0 1px 3px #0006}
+.gscr .pchip.now{border-color:#fff;transform:scale(1.08)}
+#gPauseScr .menu label{background:#141526cc;color:var(--ink)}
+#gPauseScr .btn2{background:#141526cc}
 .card2{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px 22px;width:min(640px,92vw)}
 .card2 h2{margin:0 0 10px;font-size:39px}
 .res{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
@@ -60,6 +68,12 @@ body.running .corner{left:164px}
 .act.cold{background:linear-gradient(160deg,#8fdcff,#3a8dff);border-color:#5aa8ff}
 .act.hc .badge{position:absolute;top:-9px;left:-9px;background:#fff;border-radius:999px;font-size:17px;font-weight:800;padding:2px 7px;box-shadow:0 2px 6px #0004}
 .act.hot .badge{color:#c2410c} .act.cold .badge{color:#1d5fd1}
+/* round 11: ≈ similar word */
+.act.sim{background:linear-gradient(160deg,#c9a7ff,#7b5cff);border-color:#9b84ff}
+.act.sim .badge{color:#5b3fd9}
+.act.sim .simi{font-size:34px;line-height:.8;font-weight:900}
+.act.sim.pressed{box-shadow:0 0 0 4px #c9a7ff99,0 0 24px #7b5cff}
+.hcflash.sim{color:#7b5cff} .hcflash .simi{font-size:72px;line-height:1;font-weight:900}
 .act.hc.pressed{animation:hcpop .6s ease}
 .act.hot.pressed{box-shadow:0 0 0 4px #ffb34799,0 0 24px #ff7a3a}
 .act.cold.pressed{box-shadow:0 0 0 4px #8fdcff99,0 0 24px #3a8dff}
@@ -112,6 +126,11 @@ body.running .corner{left:164px}
 .gtimer{font-size:40px;padding:2px 14px}
 #gActs .act{flex:1;height:auto;min-height:0;padding:4px 6px;justify-content:center;font-size:21px;text-align:center;line-height:1.1}
 #gActs .act.ok{flex:2;font-size:24px;padding:4px}
+/* ✔ resting 2 s after a press (round 10): dimmed, a light bar drains from full to empty */
+.act.ok{position:relative;overflow:hidden}
+.act.ok.cool{filter:saturate(.35) brightness(.8);cursor:default}
+.act.ok.cool::after{content:"";position:absolute;left:0;right:0;bottom:0;height:100%;background:#fff3;transform-origin:bottom;animation:cool var(--cool,2s) linear forwards;pointer-events:none}
+@keyframes cool{from{transform:scaleY(1)}to{transform:scaleY(0)}}
 #gActs .act.hc{flex-direction:column;gap:2px}
 #gActs .act.hc svg{width:34px;height:34px}
 .act.give{background:#3a3018;border-color:#8a6a10;color:#ffd75e}

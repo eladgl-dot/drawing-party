@@ -37,10 +37,12 @@ test("words.json: valid ages and categories, no duplicates", () => {
   assert.equal(new Set(bank.map((x) => x.w)).size, bank.length);
 });
 
-test("words.json: about 400 per age group (owner answer 31B) and 20 per age and category", () => {
+// Round 12: the very hard words left their lists for "קשה ממש" (vhard) – most came from מבוגרים, so it is smaller now.
+const MIN_WORDS = { adult: 300, vhard: 300 };
+test("words.json: about 400 per age group (owner answer 31B; adult and vhard 300+) and 20 per age and category", () => {
   for (const a of AGES) {
     const mine = bank.filter((x) => x.age === a.id);
-    assert.ok(mine.length >= 380, `${a.id}: ${mine.length}`);
+    assert.ok(mine.length >= (MIN_WORDS[a.id] || 380), `${a.id}: ${mine.length}`);
     for (const c of CATEGORIES) {
       const n = mine.filter((x) => x.cat === c.id).length;
       assert.ok(n >= 20, `${a.id}/${c.id}: ${n}`);
@@ -76,4 +78,19 @@ test("words.json: none of the foreign or obscure words from the old lists", () =
 
 test("words.json: kindergarten and grades 1–2 words are short (at most 3 words, like פרת משה רבנו)", () => {
   for (const x of bank.filter((b) => b.age === "k" || b.age === "g12")) assert.ok(x.w.split(" ").length <= 3, x.w);
+});
+
+// Round 12 (owner 1A): very hard words live only in "קשה ממש".
+test("buildBank: a word in the vhard list leaves its old list", () => {
+  const { words } = buildBank({ teen: [{ w: "תחנת אוטובוס", cat: "places" }, { w: "שעיר לעזאזל", cat: "animals" }], vhard: [{ w: "שעיר לעזאזל", cat: "animals" }] });
+  assert.deepEqual(words.map((x) => x.age + ":" + x.w), ["teen:תחנת אוטובוס", "vhard:שעיר לעזאזל"]);
+});
+test("words.json: the owner's example 'תחנת אוטובוס מלאה' is קשה ממש, and sayings are not in the normal levels", () => {
+  const ageOf = (w) => (bank.find((x) => x.w === w) || {}).age;
+  assert.equal(ageOf("תחנת אוטובוס מלאה"), "vhard");
+  for (const w of ["שעיר לעזאזל", "פיל בחנות חרסינה", "ביטוח לאומי", "להתגעגע"]) assert.equal(ageOf(w), "vhard", w);
+});
+test("words.json: every level got its round 12 simple words", () => {
+  for (const [w, age] of [["כלבלב", "k"], ["פלסטלינה", "g12"], ["כינור", "g36"], ["גיטרה חשמלית", "teen"], ["מכסחת דשא", "adult"]])
+    assert.equal((bank.find((x) => x.w === w) || {}).age, age, w);
 });

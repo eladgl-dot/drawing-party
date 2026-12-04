@@ -120,12 +120,15 @@ await tab.click("#gResume");
 await tab.click("#gGuessed");
 await tab.waitForSelector("#gBetween", { state: "visible", timeout: 3000 });
 await tab.click("#gContinue");
-await tv.waitForSelector("#scrWin", { state: "visible", timeout: 3000 });
+// round 11: with drawings the end screen is the slideshow, the winner title + bars sit in its side panel
+await tv.waitForFunction(() => !document.getElementById("scrWin").hidden || !document.getElementById("scrShow").hidden, null, { timeout: 3000 });
 await tv.waitForTimeout(800);
 const fit = await tv.evaluate(() => {
-  const h = document.getElementById("winWho"), r = h.getBoundingClientRect();
-  const names = [...document.querySelectorAll("#winBars .bar>span")].map((s) => s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= s.nextElementSibling.getBoundingClientRect().left + 1 || s.getBoundingClientRect().left >= s.nextElementSibling.getBoundingClientRect().right - 1);
-  return { inside: r.left >= 0 && r.right <= innerWidth, names, text: h.textContent };
+  const show = !document.getElementById("scrShow").hidden;
+  const h = document.getElementById(show ? "sWinWho" : "winWho"), r = h.getBoundingClientRect();
+  const box = show ? h.parentElement.getBoundingClientRect() : { left: 0, right: innerWidth };
+  const names = [...document.querySelectorAll(show ? "#sWinBars .bar>span" : "#winBars .bar>span")].map((s) => s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= s.nextElementSibling.getBoundingClientRect().left + 1 || s.getBoundingClientRect().left >= s.nextElementSibling.getBoundingClientRect().right - 1);
+  return { inside: r.left >= box.left - 1 && r.right <= box.right + 1 && h.scrollWidth <= h.clientWidth + 1, names, text: h.textContent };
 });
 ok("tie title fits inside the TV", fit.inside && fit.text.startsWith("תיקו"), fit.text);
 ok("team names on the bars are whole (not under the bar)", fit.names.length === 2 && fit.names.every(Boolean), JSON.stringify(fit.names));

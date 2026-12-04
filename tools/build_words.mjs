@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const AGES = ["k", "g12", "g36", "teen", "adult"];
+const AGES = ["k", "g12", "g36", "teen", "adult", "vhard"];   // vhard = "קשה ממש" (round 12)
 const CATS = ["animals", "food", "objects", "places", "actions", "jobs", "nature", "sports", "transport", "body"];
 
 /** Same spelling everywhere: one Hebrew geresh, single spaces, no stray marks. */
@@ -44,8 +44,11 @@ export function parseList(text) {
 
 export function buildBank(lists) {
   const seen = new Map(), words = [], dropped = [];
+  // Round 12 (owner 1A): a word in the "קשה ממש" list leaves its old list (vhard wins over "youngest wins").
+  const veryHard = new Set((lists.vhard || []).map((x) => x.w));
   for (const age of AGES) {
     for (const x of lists[age] || []) {
+      if (age !== "vhard" && veryHard.has(x.w)) continue;
       if (seen.has(x.w)) { dropped.push(`${x.w} (${age}, already in ${seen.get(x.w)})`); continue; }
       seen.set(x.w, age);
       words.push({ w: x.w, age, cat: x.cat });

@@ -82,6 +82,7 @@ export function createSounds(enabled = () => true) {
       .forEach(([f, at], i) => note(a, f, at, i === 5 ? 0.9 : 0.25, "triangle", 0.2)),
     hot: (a) => note(a, 400, 0, 0.25, "sine", 0.15, 900),
     cold: (a) => note(a, 900, 0, 0.25, "sine", 0.15, 380),
+    sim: (a) => { note(a, 660, 0, 0.16, "triangle", 0.14, 700); note(a, 660, 0.17, 0.22, "triangle", 0.14, 620); },   // round 11: ≈ similar word – "almost" wobble
     go: (a) => note(a, 880, 0, 0.3, "triangle", 0.2),
     // round 8: golden word – a sparkly rising run; wiper – a short "swish" of filtered noise
     golden: (a) => {

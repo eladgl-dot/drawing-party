@@ -33,6 +33,11 @@
   .scores{position:absolute;bottom:2vh;left:2vw;display:flex;gap:.8vw;z-index:5}
   .s{border-radius:1.6vh;padding:.8vh 1.4vw;font-size:3.6vh;font-weight:800;background:var(--card);border:2px solid var(--line)}
   .s i{display:inline-block;width:1.6vh;height:1.6vh;border-radius:50%;margin-inline-end:.6vw}
+  .simflash{position:absolute;left:50%;top:50%;z-index:8;pointer-events:none;background:#7b5cff;color:#fff;font-weight:900;font-size:11vh;
+    border-radius:2.4vh;padding:1.6vh 4vw;box-shadow:0 1.4vh 5vh #0006;white-space:nowrap;text-align:center;line-height:1.1;animation:simfl 2s ease forwards}
+  .simflash small{display:block;font-size:4.4vh;font-weight:700;opacity:.92;margin-top:.6vh}
+  @keyframes simfl{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-6deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08) rotate(-3deg)}
+    25%,80%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-3deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(1) rotate(-3deg)}}
   .cat{position:absolute;bottom:2vh;right:2vw;background:var(--card);border-radius:1.6vh;padding:.8vh 1.4vw;font-size:3.4vh;border:2px solid var(--line);z-index:5}
   .emoji{position:absolute;left:50%;top:50%;font-size:22vh;filter:drop-shadow(0 8px 20px #0005);z-index:8;pointer-events:none;
     animation:flash 1.4s ease forwards}
@@ -51,7 +56,13 @@
   #passTop{font-size:9vh;font-weight:700}
   #passSub{font-size:6vh}
   #scrPause b.big{font-size:20vh}
-  #pauseScores{font-size:6.5vh;font-weight:700}
+  /* pause (owner round 10): the playing team's colour, like the pass screen; scores as team-coloured chips */
+  #scrPause{background:linear-gradient(160deg,#0000 0%,#0006 100%),var(--tc);color:#fff}
+  #scrPause #pauseWho{font-size:5.4vh;font-weight:700;color:#fff;opacity:.95}
+  #pauseScores{display:flex;flex-wrap:wrap;justify-content:center;gap:2.6vw;margin-top:2vh}
+  #pauseScores .ps{background:var(--c);color:#fff;border:.5vh solid #fffc;border-radius:2.4vh;padding:1.2vh 2.4vw;font-size:5.6vh;font-weight:800;
+    box-shadow:0 .8vh 2.4vh #0004;text-shadow:0 .2vh .6vh #0005}
+  #pauseScores .ps.now{transform:scale(1.08);border-color:#fff}
   .split{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1.25fr;z-index:10;background:var(--bg)}
   .split .info{padding:5vh 3vw;display:flex;flex-direction:column;gap:2.4vh}
   .split h2{margin:0;font-size:6.5vh}
@@ -120,6 +131,7 @@
   .lpl .pop{animation:lpop .9s ease-out}
   @keyframes lpop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.18)}100%{transform:none}}
   .lempty{opacity:.4}
+  .lpl .lvl{display:inline-block;vertical-align:middle;margin-inline-start:.8vw;font-size:.6em;font-weight:800;color:#15162a;border-radius:99vh;padding:.2vh .9vw;line-height:1.4}
   #lSet{display:flex;gap:1.4vw;font-size:3vh;font-weight:700} #lSet span{font-size:3vh;color:var(--ink);background:var(--card);border:.3vh solid var(--line);border-radius:1.4vh;padding:.8vh 1.4vw}
   .qrbox{align-self:center;background:#fff;color:#1f2140;border-radius:1.6vh;padding:1vh 1vh .8vh;text-align:center;font-size:2.4vh;font-weight:700;
     box-shadow:0 .6vh 2vh #0004;line-height:1.2;margin-top:auto}
@@ -143,6 +155,15 @@
   #sWho{font-size:4.4vh;font-weight:700}
   #sOk{font-size:4.4vh;font-weight:700}
   #sCount{font-size:3.4vh;color:var(--muted)}
+  /* round 11: the end screen = this slideshow + the final results on the side (owner 3A) */
+  #scrShow.final .info{gap:1.1vh;justify-content:flex-start;padding:3vh 2vw;background:radial-gradient(circle at 50% 12%,#fff3d6,var(--bg) 60%)}
+  body.dark #scrShow.final .info{background:radial-gradient(circle at 50% 12%,#3b2c8a,var(--bg) 62%)}
+  #sWin .trophy{font-size:9vh;line-height:1}
+  #sWinWho{font-size:5.4vh;font-weight:900;line-height:1.1}
+  #sWinBars .bar{font-size:3.2vh;margin:.6vh 0}
+  #sWin{border-bottom:.3vh solid var(--line);padding-bottom:1.4vh}
+  #scrShow.final #sWord{font-size:6.4vh} #scrShow.final #sTitle{font-size:3.2vh} #scrShow.final #sWho,#scrShow.final #sOk{font-size:3.6vh}
+  #scrShow.final .qrbox canvas{width:22vh;height:22vh}
 </style>
 </head>
 <body>
@@ -163,7 +184,7 @@
 <div class="scr" id="scrPass" hidden><span id="passTop">התור של</span><b class="fit" id="passWho"></b><span id="passSub"></span></div>
 <div class="scr" id="scrCount" hidden><div id="countGold" hidden>⭐ מילת זהב! <small>ניקוד כפול</small></div><b class="fit" id="countWho"></b><b id="countNum">3</b><div class="twbig" id="countTw" hidden></div></div>
 <div id="tvFrame" hidden></div><div id="tvFx"></div><canvas id="tvPuzzle" hidden></canvas>
-<div class="scr" id="scrPause" hidden><b class="big">⏸ הפסקה</b><span id="pauseScores"></span></div>
+<div class="scr" id="scrPause" hidden><b class="big">⏸ הפסקה</b><span id="pauseWho"></span><div id="pauseScores"></div></div>
 <div class="split" id="scrBetween" hidden>
   <div class="info">
     <h2 id="bTitle"></h2><div class="res" id="bWho"></div>
@@ -176,7 +197,7 @@
     <div class="reveal" id="bReveal" hidden></div><div class="thumbs" id="bThumbs"></div></div>
 </div>
 <div id="scrShow" hidden>
-  <div class="info"><div id="sTitle">🖼️ הציורים של המשחק</div><div id="sWord"></div><div id="sWho"></div><div id="sOk"></div><div id="sCount"></div>
+  <div class="info"><div id="sWin" hidden><div class="trophy">🏆</div><div id="sWinWho"></div><div id="sWinBars"></div></div><div id="sTitle">🖼️ הציורים של המשחק</div><div id="sWord"></div><div id="sWho"></div><div id="sOk"></div><div id="sCount"></div>
     <div class="qrbox" id="sQr" hidden></div></div>
   <div class="replay"><canvas id="showCv"></canvas><div class="ff" id="sFF">⏩ הילוך מהיר</div><div class="prog"><i id="sProg"></i></div></div>
 </div>
@@ -202,7 +223,7 @@ import { VERSION, serverVersion } from "./js/version.js";
 import { runHowto } from "./js/howto.js";
 import { replaySteps, stepsDue } from "./js/replay.js";
 import { cheersFor } from "./js/game.js";
-import { TWISTS } from "./js/setup.js";
+import { TWISTS, AGES } from "./js/setup.js";
 import { boardFx, shrinkFrame, shrinkProgress, workAt, puzzleLayout, puzzleSwap, PUZZLE } from "./js/twists.js";
 import { createTwistFx } from "./js/twfx.js";
 import { confetti, burst, createSounds } from "./js/fx.js";
@@ -230,6 +251,7 @@ function layout() {
 }
 layout();
 renderer = createBoard(board);
+renderer.setClock(() => (relay ? relay.now() : Date.now()));   // old ink stays faded / fallen (multi-word turns, late join)
 renderer.resize();
 const twFxTv = createTwistFx($("tvFx"));            // round 9: rain, construction workers
 addEventListener("resize", layout);
@@ -326,7 +348,7 @@ const fsi = (x) => "⁨" + x + "⁩";      // names keep their own direction
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const LIVE = new Set(["draw", "pause", "free"]);
-let S = null, curCv = null, stopWatch = null, lastFlash = null, watchedAt = 0;
+let S = null, curCv = null, stopWatch = null, lastFlash = null, lastMv = null, watchedAt = 0;
 let tvTwist = null, spotRaf = 0;                    // Crazy Mode twist shown now (Phase 6)
 // Phase 4: sounds play on the TV (owner default 26A); each event fires once, tracked by these keys
 const sfx = createSounds(() => !S || S.sounds !== false);
@@ -421,6 +443,7 @@ relay.onState((st) => {
     if (st.result) fxBetween = st.result.words.map((w) => w.cv).join(",");
     if (st.scr === "win") fxWin = st.rid;
     if (st.flash) lastFlash = st.flash.n;
+    if (st.mv) lastMv = st.mv.n;
   }
   if (st.scr !== "win") stopConfetti();
   applyTwist(st.scr === "draw" || st.scr === "pause" ? st.tw : null);
@@ -459,14 +482,15 @@ relay.onState((st) => {
     $("hTeam").innerHTML = `🎨 התור של <bdi>${esc(st.player)}</bdi> <small>· ${logo(st.team)}<bdi>${esc(st.team.name)}</bdi></small>`;
     $("hGold").hidden = !st.gold;
     $("hDone").hidden = !(st.wn > 1);
-    $("hDone").textContent = `✔ ${iso(st.done + " / " + st.wn)}`;
+    $("hDone").textContent = `מילה ${iso(st.wi + " / " + st.wn)} · ✔ ${iso(st.done)}`;
     const twd = TWISTS.find((t) => t.id === st.tw);
     $("hTw").hidden = !twd;
     $("hTw").textContent = twd ? `🤪 ${twd.icon} ${twd.label}` : "";
     $("hScores").innerHTML = scoreChips(st.scores);
     $("hCat").hidden = !st.cat || st.scr === "pause";
     $("hCat").textContent = "קטגוריה: " + (st.cat || "");
-    $("pauseScores").textContent = st.scores.map((x) => `${lg(x)}${fsi(x.name)} ${iso(x.score)}`).join(" · ");
+    $("pauseWho").innerHTML = `🎨 התור של <bdi>${esc(st.player)}</bdi> · ${logo(st.team)}<bdi>${esc(st.team.name)}</bdi>`;
+    $("pauseScores").innerHTML = st.scores.map((x) => `<div class="ps${x.id === st.team.id ? " now" : ""}" style="--c:${x.color}">${logo(x)}<bdi>${esc(x.name)}</bdi> ${iso(x.score)}</div>`).join("");
     only(st.scr === "pause" ? "scrPause" : null);
     const turnKey = String(st.cv || "").replace(/w\d+$/, "");
     if (turnKey !== fxTurn) { fxTurn = turnKey; fxDone = st.done || 0; }
@@ -474,6 +498,13 @@ relay.onState((st) => {
       fxDone = st.done;
       burst("✔ ניחשו!", { color: "#22b573", size: "20vh" });
       sfx.play("cheer");
+    }
+    // round 10: the drawer moved to another word (skip / back / give up) – say it big for a moment, the picture changes too
+    if (!st.mv) lastMv = null;
+    else if (st.mv.n !== lastMv) {
+      lastMv = st.mv.n;
+      const MV = { skip: ["⏭️ דילוג", "#7b5cff"], back: ["⏮️ חזרה", "#2d9cff"], giveUp: ["🏳️ ויתור", "#b7791f"] }[st.mv.k] || ["➡️", "#7b5cff"];
+      if (relay.now() - st.mv.at < 3000) burst(`${MV[0]} · מילה ${iso(st.wi + " / " + st.wn)}`, { color: MV[1], size: "11vh", ms: 1700 });
     }
     if (!st.flash) lastFlash = null;               // the tablet starts counting again each turn
     else if (st.flash.n !== lastFlash) {
@@ -501,15 +532,26 @@ relay.onState((st) => {
       names.length > 1 ? "תיקו! " + st.winners.map((x) => lg(x) + fsi(x.name)).join(" · ") : lg(st.winners[0]) + fsi(names[0]) + " ניצחו!";
     $("winWho").style.color = names.length > 1 || solo ? "" : st.winners[0].color;
     $("winBars").innerHTML = bars(st.scores);
-    if (!showOn) only("scrWin");
-    fitText($("winWho"), 17);
-    if (fxWin !== st.rid) { fxWin = st.rid; stopConfetti = confetti(document.body, 9000); sfx.play("fanfare"); }
+    // round 11 (owner 3A): the drawings slideshow IS the end screen, with the winner and final results on the side.
+    // The side panel gets the same winner text and bars; no drawings at all → the 🏆 screen as before.
+    $("sWinWho").textContent = $("winWho").textContent;
+    $("sWinWho").style.color = $("winWho").style.color;
+    $("sWinBars").innerHTML = bars(st.scores);
     planShow(st);
+    if (!showOn) { only("scrWin"); fitText($("winWho"), 17); }
+    if (fxWin !== st.rid) { fxWin = st.rid; stopConfetti = confetti(document.body, 9000); sfx.play("fanfare"); }
   }
   clockTick();
 });
 
 function showFlash(k) {
+  if (k === "sim") {                               // round 11 (owner 2A): ≈ similar word – a line under it says what to do
+    const el = Object.assign(document.createElement("div"), { className: "simflash" });
+    el.innerHTML = `≈ מילה דומה!<small>כמעט – תגידו את זה במילה אחרת</small>`;
+    document.body.append(el);
+    setTimeout(() => el.remove(), 2000);
+    return;
+  }
   const el = Object.assign(document.createElement("div"), { className: "emoji", textContent: k === "hot" ? "🔥" : "🧊" });
   document.body.append(el);
   setTimeout(() => el.remove(), 1500);
@@ -671,7 +713,13 @@ function showBetween(st) {
   stopReplay();
   replayKey = key;
   if (!replayBoard) replayBoard = createBoard($("replayCv"), { wipeMs: 300 });
+  // Start clean (owner round 10): the board still held the last turn's picture and its word until this turn's
+  // drawing arrived (~0.4 s, longer over Firebase), so the old picture showed first. Clear before resize() draws.
+  replayBoard.load([]);
   replayBoard.resize();
+  $("bReveal").hidden = true;
+  $("bFF").classList.remove("done");
+  $("bProg").style.width = "0%";
   const thumbs = (i) => {
     $("bThumbs").innerHTML = n < 2 ? "" : r.words.map((w, j) =>
       `<span class="${j === i ? "on" : ""} ${w.ok ? "" : "miss"}">${w.gold ? "⭐" : ""}${esc(w.w)}${w.ok ? " ✔" : ""}</span>`).join("");
@@ -698,6 +746,9 @@ function showBetween(st) {
 }
 
 // ---------- lobby (round 9, owner 60A): the setup, live, while the tablet prepares the game ----------
+// Level tag after each player (round 11, owner 4A: always shown), coloured per level
+const LVL_BG = { k: "#ffd23f", g12: "#7ee0a1", g36: "#8fdcff", teen: "#ffb0d9", adult: "#c9c3ff", vhard: "#ff8a80" };
+const lvlTag = (a) => { const g = AGES.find((x) => x.id === a); return g ? `<span class="lvl" style="background:${LVL_BG[a] || "#ddd"}">${esc(g.label)}</span>` : ""; };
 let lobbySeen = null;                               // player ids already shown: a new one pops in
 function showLobby(lb) {
   only("scrLobby");
@@ -709,14 +760,13 @@ function showLobby(lb) {
   $("lTeams").classList.toggle("many", cols >= 4);
   $("lTeams").innerHTML = lb.teams.map((t) => `<div class="lteam" style="--c:${esc(t.color)};--cb:${/^#[0-9a-f]{6}$/i.test(t.color) ? t.color + "24" : "#ffffff10"}">
       <div class="lname">${t.logo ? `<span class="llogo">${esc(t.logo)}</span>` : ""}<bdi>${esc(t.name)}</bdi></div>
-      <div class="lpl">${t.players.length ? t.players.map((p) => `<div class="${!first && !seen.has(p.id) ? "pop" : ""}"><bdi>${esc(p.l)}</bdi></div>`).join("") : `<div class="lempty">…</div>`}</div></div>`).join("");
+      <div class="lpl">${t.players.length ? t.players.map((p) => `<div class="${!first && !seen.has(p.id) ? "pop" : ""}"><bdi>${esc(p.l)}</bdi>${lvlTag(p.a)}</div>`).join("") : `<div class="lempty">…</div>`}</div></div>`).join("");
   lobbySeen = lb.teams.flatMap((t) => t.players.map((p) => p.id));
   $("lSet").innerHTML = [lb.cycles === 1 ? "🔁 סבב אחד" : `🔁 ${iso(lb.cycles)} סבבים`, lb.words > 1 ? `📝 ${iso(lb.words)} מילים בתור` : "", lb.crazy ? "🤪 מצב מטורף" : "", lb.golden ? "⭐ מילת זהב" : ""]
     .filter(Boolean).map((x) => `<span>${x}</span>`).join("");
 }
 
 // ---------- end of game: the winner, then a slideshow of every drawing of the game (owner 37A) ----------
-const SHOW_AFTER_MS = 9000;
 let showBoard = null, showStop = () => {}, showKey = "", showTimer = 0, showOn = false;
 function stopShow() { clearTimeout(showTimer); showTimer = 0; showStop(); showStop = () => {}; showKey = ""; showOn = false; }
 function planShow(st) {
@@ -724,15 +774,14 @@ function planShow(st) {
   if (!items.length || showKey === st.rid) return;
   stopShow();
   showKey = st.rid;
-  showTimer = setTimeout(() => {
-    if (!S || S.scr !== "win" || S.rid !== showKey) return;
-    runShow(items, "🖼️ הציורים של המשחק");
-  }, SHOW_AFTER_MS);
+  runShow(items, "🖼️ הציורים של המשחק", true);     // right away, with the results on the side (round 11, owner 3A)
 }
-function runShow(items, title) {
+function runShow(items, title, final = false) {
   {
     showOn = true;
     $("sTitle").textContent = title;
+    $("scrShow").classList.toggle("final", final);   // final: the end of the game – winner + results in the side panel
+    $("sWin").hidden = !final;
     only("scrShow");
     if (!showBoard) showBoard = createBoard($("showCv"), { wipeMs: 300 });
     showBoard.resize();

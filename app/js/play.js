@@ -6,6 +6,7 @@ import {
   applyResult, runOver, standings, turnsPerCycle, turnSeconds, cheersFor, goldenTurns,
 } from "./game.js";
 import { addEntries } from "./gallery.js";
+import { visibleBank } from "./hidden.js";
 import { FLAME, SNOW } from "./icons.js";
 import { CATEGORIES, TWISTS, playingTeams, playerLabel } from "./setup.js";
 import { nextFromBag } from "./twists.js";
@@ -39,6 +40,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
       <button class="act ok" id="gGuessed">✔ ניחשו!</button>
       <button class="act hc hot" id="gHot" title="חם – מתקרבים!">${FLAME()}<span>חם</span><b class="badge" hidden></b></button>
       <button class="act hc cold" id="gCold" title="קר – מתרחקים">${SNOW()}<span>קר</span><b class="badge" hidden></b></button>
+      <button class="act hc sim" id="gSim" title="מילה דומה – כמעט, תגידו את זה במילה אחרת"><b class="simi">≈</b><span>מילה דומה</span><b class="badge" hidden></b></button>
       <button class="act give" id="gGiveUp" title="ויתור על המילה">🏳️ ויתור</button>
       <button class="act" id="gEnd">⏹ סיום תור</button>
     </div>
@@ -53,6 +55,8 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     <button class="act gpause" id="gPause" title="הפסקה ותפריט" hidden>⏸ הפסקה</button>
     <div class="gscr dark" id="gPauseScr" hidden>
       <div class="who">⏸ הפסקה</div>
+      <div class="sub" id="gPauseWho"></div>
+      <div class="pchips" id="gPauseScores"></div>
       <div class="tvlost" id="gTvLost" hidden>
         <span>📺 הטלוויזיה התנתקה – המשחק עוצר</span>
         <div class="castbtn" title="חיבור מחדש לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
@@ -62,7 +66,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
         <button class="go" id="gResume">▶ המשך</button>
         <button class="linkbtn" id="gNoTv" hidden>המשך בלי טלוויזיה</button>
         <label><span>רמז קטגוריה בטלוויזיה</span><input type="checkbox" id="gOptCat"></label>
-        <label><span>🔥🧊 כפתורי חם/קר</span><input type="checkbox" id="gOptHot"></label>
+        <label><span>🔥🧊≈ כפתורי חם/קר/מילה דומה</span><input type="checkbox" id="gOptHot"></label>
         <label><span>טלוויזיה כהה</span><input type="checkbox" id="gOptDark"></label>
         <button class="btn2" id="gQuit">🏁 סיום המשחק והצגת המנצחים</button>
         <button class="btn2" id="gExit">🏠 יציאה לתפריט הראשי</button>
@@ -88,7 +92,8 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   let ends = 0, left = 0, timerOn = true, goAt = 0, flash = null, tick = null, lastState = null, galleryBack = null;
   let pausedFrom = null;                  // the screen the pause menu covers: "draw" | "pass" | "between"
   let tvLost = false, noTvOk = false;     // TV disconnected / players chose to go on without it
-  let hc = { hot: 0, cold: 0 };           // hot/cold presses on this word (badge on the button)
+  let hc = { hot: 0, cold: 0, sim: 0 };   // hot/cold/similar-word presses on this word (badge on the button)
+  let mv = null;                          // last move between words this turn {k:"skip"|"back"|"giveUp", n, at} – the TV says it (round 10)
   let twist = null, prevTwist = null, twAt = 0, dur = 0, pauseAt = 0;   // Crazy Mode: this turn's twist, the one before, its clock
   const twistOf = (id) => TWISTS.find((t) => t.id === id);
 
@@ -146,7 +151,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     const t = run.turns[run.index];
     const s = getSetup();
     const count = snap.mode === "multi" ? snap.wordsPerTurn : 1;
-    const r = pickWords(bank, { age: player(t.playerId).age, categories: snap.settings.categories, used: s.usedWords, count });
+    const r = pickWords(visibleBank(bank), { age: player(t.playerId).age, categories: snap.settings.categories, used: s.usedWords, count });
     if (!r.words.length) { toast("אין מילים לקבוצת הגיל הזו – בדקו את החיבור לאינטרנט ונסו שוב"); return; }
     if (r.widened === "categories") toast("נגמרו המילים בקטגוריות שנבחרו – נוספו קטגוריות אחרות");
     if (r.widened === "reused") toast("נגמרו המילים החדשות – חוזרות מילים שכבר היו");
@@ -191,7 +196,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     ends = timerOn ? relay.now() + secs * 1000 : 0;
     dur = timerOn ? secs * 1000 : 0;
     twAt = relay.now();
-    flash = null;
+    flash = null; mv = null;
     resetHc();
     only(null);
     setDrawUi(true);
@@ -227,7 +232,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     $("gTimer").hidden = !timerOn;
     $("gEnd").hidden = timerOn;
     const hc = !!settings().hotCold;
-    $("gHot").hidden = $("gCold").hidden = !hc;
+    $("gHot").hidden = $("gCold").hidden = $("gSim").hidden = !hc;
     publishDraw();
   }
 
@@ -236,15 +241,17 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     publish({
       scr: phase === "pause" ? "pause" : "draw", ...common(), cv: cvId(turn.cur),
       timerOn, ends, left, wi: turn.cur + 1, wn: n, done: turn.words.filter((x) => x.status === "guessed").length,
-      cat: settings().showCategory ? catLabel(w.cat) : null, flash, tw: twist, twAt, dur, pauseAt, gold: !!w.gold,
+      cat: settings().showCategory ? catLabel(w.cat) : null, flash, mv, tw: twist, twAt, dur, pauseAt, gold: !!w.gold,
     });
   }
 
-  function moveTo(next) {
+  function moveTo(next, k = null) {
     if (next === turn) return;                    // nowhere else to go: keep the canvas as it is
+    const from = turn.cur;
     turn = next;
     resetHc();
     if (turnDone(turn)) return endTurn();
+    if (k && turn.cur !== from) mv = { k, n: (mv ? mv.n : 0) + 1, at: relay.now() };   // skip / back / give up: the TV says so
     openCanvas(cvId(turn.cur));
     showTurn();
   }
@@ -355,6 +362,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     const s = settings();
     $("gOptCat").checked = !!s.showCategory; $("gOptHot").checked = !!s.hotCold; $("gOptDark").checked = !!s.tvDark;
     $("gPause").hidden = true;
+    pauseLook();
     showTvWarning();
     only("gPauseScr");
     if (pausedFrom === "draw") publishDraw();
@@ -373,6 +381,13 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
       showTurn();
     } else only(phase === "pass" ? "gPass" : "gBetween");
   }
+  // Owner round 10: the pause screen wears the playing team's colour (like "pass the tablet") and shows each team's score in its colour
+  function pauseLook() {
+    const c = common();
+    $("gPauseScr").style.background = `linear-gradient(160deg, #0000, #0007), ${c.team.color}`;
+    $("gPauseWho").textContent = `${c.player} · קבוצת ${c.team.logo ? c.team.logo + " " : ""}${fsi(c.team.name)}`;
+    $("gPauseScores").innerHTML = scores().map((x) => `<span class="pchip${x.id === c.team.id ? " now" : ""}" style="background:${x.color}">${x.logo ? esc(x.logo) + " " : ""}<bdi>${esc(x.name)}</bdi> ${iso(x.score)}</span>`).join("");
+  }
   function showTvWarning() {
     $("gTvLost").hidden = !tvLost;
     $("gNoTv").hidden = !tvLost || noTvOk;
@@ -389,24 +404,38 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   // ---------- buttons ----------
   $("gReady").onclick = ready;
+  // Owner round 10: after ✔ the button rests 2 s (a bar drains across it), so a double tap does not skip a word.
+  // window.__dpGuessCool: tests set it (0 = off).
+  let coolUntil = 0, coolT = 0;
+  function coolGuessed() {
+    const ms = window.__dpGuessCool ?? 2000;
+    if (!ms) return;
+    coolUntil = performance.now() + ms;
+    const b = $("gGuessed");
+    b.style.setProperty("--cool", ms + "ms");
+    b.classList.remove("cool"); void b.offsetWidth; b.classList.add("cool");
+    clearTimeout(coolT); coolT = setTimeout(() => b.classList.remove("cool"), ms);
+  }
   $("gGuessed").onclick = () => {
-    if (phase !== "draw") return;
+    if (phase !== "draw" || performance.now() < coolUntil) return;
+    coolGuessed();
     const next = guessed(turn);
     if (!turnDone(next)) { burst("✔ ניחשו!", { size: "90px", ms: 1200 }); sfx.play("cheer"); }   // more words to go
     moveTo(next);
   };
-  $("gSkip").onclick = () => phase === "draw" && moveTo(skip(turn));
-  $("gBack").onclick = () => phase === "draw" && moveTo(back(turn));
+  $("gSkip").onclick = () => phase === "draw" && moveTo(skip(turn), "skip");
+  $("gBack").onclick = () => phase === "draw" && moveTo(back(turn), "back");
   $("gGiveUp").onclick = () => {
     if (phase !== "draw") return;
     const at = turn, cur = turn.cur;
     ask("לוותר על המילה?", { yes: "🏳️ כן, לוותר", icon: "🏳️" }).then((y) => {
-      if (y && phase === "draw" && turn === at && turn.cur === cur) moveTo(giveUp(turn));   // still the same word
+      if (y && phase === "draw" && turn === at && turn.cur === cur) moveTo(giveUp(turn), "giveUp");   // still the same word
     });
   };
   $("gEnd").onclick = () => { if (phase === "draw") ask("לסיים את התור?", { yes: "⏹ כן, לסיים", icon: "⏹" }).then((y) => { if (y && phase === "draw") endTurn(); }); };
   $("gHot").onclick = () => hotCold("hot");
   $("gCold").onclick = () => hotCold("cold");
+  $("gSim").onclick = () => hotCold("sim");          // round 11: ≈ similar word (owner 1A: with the hot/cold switch)
   $("gPause").onclick = pause;
   $("gResume").onclick = resume;
   $("gQuit").onclick = () => {
@@ -431,18 +460,19 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     sfx.play(k);
     // feedback on the tablet: the button glows and counts, and the word flashes over the drawing (as on the TV)
     hc[k]++;
-    const b = $(k === "hot" ? "gHot" : "gCold"), badge = b.querySelector(".badge");
+    const b = $({ hot: "gHot", cold: "gCold", sim: "gSim" }[k]), badge = b.querySelector(".badge");
     badge.hidden = false; badge.textContent = "⁦×" + hc[k] + "⁩";
     b.classList.remove("pressed"); void b.offsetWidth; b.classList.add("pressed");
     const f = $("gFlash");
     f.className = "hcflash " + k;
-    f.innerHTML = (k === "hot" ? FLAME("#ff5a2a", 64) : SNOW("#2d8cff", 64)) + `<span>${k === "hot" ? "חם!" : "קר!"}</span>`;
+    f.innerHTML = k === "sim" ? `<b class="simi">≈</b><span>מילה דומה!</span>`
+      : (k === "hot" ? FLAME("#ff5a2a", 64) : SNOW("#2d8cff", 64)) + `<span>${k === "hot" ? "חם!" : "קר!"}</span>`;
     f.hidden = false; void f.offsetWidth; f.classList.add("go");
     clearTimeout(f._t); f._t = setTimeout(() => { f.hidden = true; }, 1300);
   }
   function resetHc() {
-    hc = { hot: 0, cold: 0 };
-    for (const id of ["gHot", "gCold"]) { $(id).classList.remove("pressed"); $(id).querySelector(".badge").hidden = true; }
+    hc = { hot: 0, cold: 0, sim: 0 };
+    for (const id of ["gHot", "gCold", "gSim"]) { $(id).classList.remove("pressed"); $(id).querySelector(".badge").hidden = true; }
     $("gFlash").hidden = true;
   }
 
@@ -514,7 +544,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
       const s = getSetup();                         // round 9 (owner 60A): the TV shows the setup live – teams, logos, colours, players
       publish({ scr: "setup", cv: null, lobby: {
         teams: s.teams.map((t) => ({ name: t.name, color: t.color, logo: t.logo || "",
-          players: t.players.map((id) => s.players.find((p) => p.id === id)).filter(Boolean).map((p) => ({ id: p.id, l: playerLabel(p) })) })),
+          players: t.players.map((id) => s.players.find((p) => p.id === id)).filter(Boolean).map((p) => ({ id: p.id, l: playerLabel(p), a: p.age || "adult" })) })),   // a: the level tag (round 11)
         cycles: s.cycles, crazy: !!s.crazy, golden: s.settings.golden !== false, words: s.mode === "multi" ? s.wordsPerTurn : 1 } });
     },
   };

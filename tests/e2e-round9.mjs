@@ -13,7 +13,7 @@ const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} $
 
 const browser = await chromium.launch({ channel: "msedge", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { localStorage.setItem("dp.howtoSeen", "1"); window.__dpAutoYes = true; });
+await ctx.addInitScript(() => { localStorage.setItem("dp.howtoSeen", "1"); window.__dpAutoYes = true; window.__dpGuessCool = 0; });
 const errors = [];
 const watch = (p, tag) => {
   p.on("pageerror", (e) => errors.push(tag + " pageerror: " + e.message));
@@ -235,7 +235,7 @@ ok("gallery: its QR is on the TV, the tablet says so", gq[0] && gq[1].includes("
 await tv.screenshot({ path: `${OUT}/r9-tv-gallery.png` });
 await tab.click(".galbig [data-back]");
 await tv.waitForTimeout(500);
-ok("gallery: back → the TV returns to the winner screen", await V(() => window.__dp.state.scr === "win" && !document.getElementById("scrWin").hidden));
+ok("gallery: back → the TV returns to the end screen (drawings + results)", await V(() => window.__dp.state.scr === "win" && !document.getElementById("scrShow").hidden && !document.getElementById("sWin").hidden));
 
 ok("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();
