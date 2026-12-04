@@ -2,9 +2,10 @@
 // Rules live in game.js; this file draws the screens, runs the timer and tells the TV what to show.
 // The TV state (relay.setState) never holds the secret word while a turn runs.
 import {
-  newRun, pickWords, newTurn, currentWord, turnDone, guessed, skip, back, finishTurn,
-  applyResult, runOver, standings, turnsPerCycle, turnSeconds, cheersFor,
+  newRun, pickWords, newTurn, currentWord, turnDone, guessed, skip, back, giveUp, finishTurn,
+  applyResult, runOver, standings, turnsPerCycle, turnSeconds, cheersFor, goldenTurns,
 } from "./game.js";
+import { addEntries } from "./gallery.js";
 import { FLAME, SNOW } from "./icons.js";
 import { CATEGORIES, TWISTS, playingTeams, playerLabel } from "./setup.js";
 import { pickTwist } from "./twists.js";
@@ -20,8 +21,11 @@ export const mmss = (ms) => {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 };
 const COUNT_MS = 3000;
+const GOLD_BG = "radial-gradient(circle at 50% 45%, #fff3b0, #f5c518 45%, #b8860b 100%)";   // golden word turn start
 
-export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, setTwist = () => {}, resetTools = () => {}, pauseTwist = () => {}, stopGesture = () => {}, hasTv = () => true }) {
+export const CRAZY_BONUS = 30;                    // Crazy Mode: every turn gets 30 s more (owner round 8)
+
+export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, setTwist = () => {}, resetTools = () => {}, pauseTwist = () => {}, stopGesture = () => {}, hasTv = () => true, drawn = () => true, openGallery = () => {} }) {
   // ---------- DOM ----------
   const draw = document.getElementById("drawScreen");
   draw.insertAdjacentHTML("beforeend", `
@@ -35,6 +39,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
       <button class="act ok" id="gGuessed">✔ ניחשו!</button>
       <button class="act hc hot" id="gHot" title="חם – מתקרבים!">${FLAME()}<span>חם</span><b class="badge" hidden></b></button>
       <button class="act hc cold" id="gCold" title="קר – מתרחקים">${SNOW()}<span>קר</span><b class="badge" hidden></b></button>
+      <button class="act give" id="gGiveUp" title="ויתור על המילה">🏳️ ויתור</button>
       <button class="act" id="gEnd">⏹ סיום תור</button>
     </div>
     <div class="hcflash" id="gFlash" hidden></div>`);
@@ -71,7 +76,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     <div class="gscr dark" id="gWin" hidden>
       <div class="trophy">🏆</div><div class="who" id="gWinWho"></div>
       <div id="gWinBars"></div>
-      <div class="gbtns"><button class="go" id="gAgain">🔁 משחק נוסף</button><button class="btn2" id="gToSetup">⚙️ חזרה להגדרות</button></div>
+      <div class="gbtns"><button class="go" id="gAgain">🔁 משחק נוסף</button><button class="btn2" id="gGallery">🖼️ גלריה</button><button class="btn2" id="gToSetup">⚙️ חזרה להגדרות</button></div>
     </div>`);
   const $ = (id) => document.getElementById(id);
   const screens = ["gPass", "gCount", "gPauseScr", "gBetween", "gWin"];
@@ -87,7 +92,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   let twist = null, prevTwist = null, twAt = 0, dur = 0, pauseAt = 0;   // Crazy Mode: this turn's twist, the one before, its clock
   const twistOf = (id) => TWISTS.find((t) => t.id === id);
 
-  const teamInfo = (id) => { const t = snap.teams.find((x) => x.id === id); return { id, name: t.name, color: t.color }; };
+  const teamInfo = (id) => { const t = snap.teams.find((x) => x.id === id); return { id, name: t.name, color: t.color, logo: t.logo || "" }; };
   const player = (id) => { const p = snap.players.find((x) => x.id === id); return p ? { ...p, name: playerLabel(p) } : { name: "?", age: "adult" }; };
   const cvId = (i) => `${rid}t${run.index}w${i}`;
   const scores = () => snap.teams.map((t) => ({ ...teamInfo(t.id), score: run.scores[t.id] }));
@@ -112,11 +117,11 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     snap = structuredClone(getSetup());
     snap.teams = playingTeams(snap);              // teams nobody is in sit this game out
     run = newRun(snap);
+    run.golden = snap.settings.golden !== false ? goldenTurns(run.turns) : [];   // one golden turn per team
     rid = Date.now().toString(36);
     tvLost = false; noTvOk = false; pausedFrom = null;
     twist = null; prevTwist = null;
-    forgetCanvases();
-    relay.clearCanvases();
+    forgetCanvases();                             // the stored canvases stay: the gallery shows them (cleared by "clear gallery")
     guardOn();
     showScreen("draw");
     toPass();
@@ -145,20 +150,25 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     if (r.widened === "categories") toast("נגמרו המילים בקטגוריות שנבחרו – נוספו קטגוריות אחרות");
     if (r.widened === "reused") toast("נגמרו המילים החדשות – חוזרות מילים שכבר היו");
     updateSetup({ ...s, usedWords: [...new Set([...s.usedWords, ...r.words.map((x) => x.w)])] });
-    turn = newTurn(r.words);
+    const isGold = window.__dpGold ?? run.golden.includes(run.index);   // __dpGold: tests
+    const gold = isGold ? Math.floor(Math.random() * r.words.length) : -1;
+    turn = newTurn(r.words.map((x, i) => (i === gold ? { ...x, gold: true } : x)));
     twist = snap.crazy ? (window.__dpTwist || pickTwist(snap.settings.twists, prevTwist)) : null;   // __dpTwist: tests
     if (twist) prevTwist = twist;
     phase = "count";
     setDrawUi(false);
     goAt = relay.now() + COUNT_MS;
     lastCount = -1;
-    $("gCount").style.background = common().team.color;
-    $("gCountWord").textContent = count > 1 ? `${iso(count)} מילים מחכות לך` : "המילה שלך: " + currentWord(turn).w;
+    const golden = gold >= 0;
+    $("gCount").style.background = golden ? GOLD_BG : common().team.color;
+    $("gCount").classList.toggle("golden", golden);
+    $("gCountWord").textContent = (golden ? "⭐ מילת זהב – ניקוד כפול! · " : "") + (count > 1 ? `${iso(count)} מילים מחכות לך` : "המילה שלך: " + currentWord(turn).w);
+    if (golden) sfx.play("golden");
     const tw = twistOf(twist);
     $("gCountTw").hidden = !tw;
     $("gCountTw").innerHTML = tw ? `<b>🤪 ${tw.icon} ${esc(tw.label)}</b><span>${esc(tw.desc)}</span>` : "";
     only("gCount");
-    publish({ scr: "count", goAt, tw: twist, ...common() });
+    publish({ scr: "count", goAt, tw: twist, gold: golden, ...common() });
     clearInterval(tick);
     tick = setInterval(() => {
       const ms = goAt - relay.now();
@@ -173,7 +183,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     clearInterval(tick);
     phase = "draw";
     timerOn = snap.settings.timerOn;
-    const secs = turnSeconds(snap.settings.timer[player(run.turns[run.index].playerId).age], turn.words.length);
+    const secs = turnSeconds(snap.settings.timer[player(run.turns[run.index].playerId).age], turn.words.length, snap.crazy ? CRAZY_BONUS : 0);
     ends = timerOn ? relay.now() + secs * 1000 : 0;
     dur = timerOn ? secs * 1000 : 0;
     twAt = relay.now();
@@ -206,7 +216,8 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     // multi-word: ▶ previous and ◀ next sit on each side of the word; the count goes under the word
     const count = n > 1 ? ` · מילה ${iso(turn.cur + 1 + " / " + n)}` + (done ? ` · ✔ ${iso(done)}` : "") : "";
     const tw = twistOf(twist), twTxt = tw ? `${tw.icon} ${esc(tw.label)} · ` : "";
-    $("gWord").innerHTML = `${esc(w.w)}<small><span id="gWi">${twTxt}${esc(catLabel(w.cat))}${count}</span></small>`;
+    $("gWord").innerHTML = `${w.gold ? "⭐ " : ""}${esc(w.w)}<small><span id="gWi">${w.gold ? "מילת זהב " + iso("×2") + " · " : ""}${twTxt}${esc(catLabel(w.cat))}${count}</span></small>`;
+    $("gWord").classList.toggle("golden", !!w.gold);
     $("gBack").hidden = $("gSkip").hidden = n < 2;
     $("gTop").classList.toggle("multi", n > 1);
     $("gTimer").hidden = !timerOn;
@@ -221,7 +232,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     publish({
       scr: phase === "pause" ? "pause" : "draw", ...common(), cv: cvId(turn.cur),
       timerOn, ends, left, wi: turn.cur + 1, wn: n, done: turn.words.filter((x) => x.status === "guessed").length,
-      cat: settings().showCategory ? catLabel(w.cat) : null, flash, tw: twist, twAt, dur, pauseAt,
+      cat: settings().showCategory ? catLabel(w.cat) : null, flash, tw: twist, twAt, dur, pauseAt, gold: !!w.gold,
     });
   }
 
@@ -247,22 +258,39 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     const before = common();
     run = applyResult(run, result);
     const n = words.length;
-    $("gResTitle").textContent = n > 1 ? `✔ ${iso(result.points)} מתוך ${iso(n)} נוחשו!` : result.points ? "✔ ניחשו! +1" : "✖ לא ניחשו הפעם";
+    $("gResTitle").textContent = n > 1 ? `✔ ${iso(result.hits)} מתוך ${iso(n)} נוחשו!` + (result.points > result.hits ? ` (${iso("+" + result.points)})` : "")
+      : result.points ? `✔ ניחשו! ${iso("+" + result.points)}` : "✖ לא ניחשו הפעם";
     $("gResWords").innerHTML = result.words.map((x) =>
-      `<span dir="auto" class="${x.status === "guessed" ? "yes" : "no"}">${x.status === "guessed" ? "✔" : "✖"} ${esc(x.w)}</span>`).join("");
+      `<span dir="auto" class="${x.status === "guessed" ? "yes" : "no"}">${x.status === "guessed" ? "✔" : "✖"} ${x.gold ? "⭐ " : ""}${esc(x.w)}</span>`).join("");
+    saveToGallery(before, words, result);
     bars($("gBars"));
     const over = runOver(run);
     const nx = over ? null : run.turns[run.index];
     $("gNext").textContent = over ? "זה היה התור האחרון!" : `התור הבא: ${fsi(player(nx.playerId).name)} (${fsi(teamInfo(nx.teamId).name)})`;
     $("gContinue").textContent = over ? "🏆 לתוצאות" : "המשך";
     only("gBetween");
-    sfx.play(cheersFor(result.points, n) ? "cheer" : "buzzer");
+    sfx.play(cheersFor(result.hits, n) ? "cheer" : "buzzer");
     publish({
       scr: "between", ...before, scores: scores(),
-      result: { points: result.points, words: result.words.map((x, i) => ({ w: x.w, cv: words[i].cv, ok: x.status === "guessed" })) },
+      result: { points: result.points, hits: result.hits, words: result.words.map((x, i) => ({ w: x.w, cv: words[i].cv, ok: x.status === "guessed", gold: !!x.gold })) },
       next: nx ? { player: player(nx.playerId).name, team: teamInfo(nx.teamId) } : null,
     });
   }
+
+  // Gallery (round 8): every drawn word of the turn, kept on the tablet until "clear gallery".
+  function saveToGallery(c, words, result) {
+    const at = Date.now();
+    const entries = words.filter((x) => drawn(x.cv)).map((x, i) => ({
+      rid, cv: x.cv, w: x.w, player: c.player, team: c.team.name, color: c.team.color, logo: teamLogo(c.team.id),
+      ok: result.words[words.indexOf(x)].status === "guessed", gold: !!x.gold, at: at + i,
+    }));
+    if (!entries.length) return;
+    const s = getSetup();
+    updateSetup({ ...s, gallery: addEntries(s.gallery, entries) });
+  }
+  const teamLogo = (id) => (snap.teams.find((t) => t.id === id) || {}).logo || "";
+  const gameGallery = () => (getSetup().gallery || []).filter((g) => g.rid === rid)
+    .map(({ cv, w, player, team, color, ok, gold }) => ({ cv, w, player, team, color, ok: !!ok, gold: !!gold }));
 
   function bars(el) {
     const list = scores(), max = Math.max(1, ...list.map((x) => x.score));
@@ -286,7 +314,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     only("gWin");
     stopConfetti = confetti(document.body, 7000);
     sfx.play("fanfare");
-    publish({ scr: "win", rid, scores: scores(), winners: st.winners.map(teamInfo) });
+    publish({ scr: "win", rid, scores: scores(), winners: st.winners.map(teamInfo), gallery: gameGallery() });   // TV: slideshow after the winner
   }
 
   function exit() {
@@ -365,6 +393,13 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   };
   $("gSkip").onclick = () => phase === "draw" && moveTo(skip(turn));
   $("gBack").onclick = () => phase === "draw" && moveTo(back(turn));
+  $("gGiveUp").onclick = () => {
+    if (phase !== "draw") return;
+    const at = turn, cur = turn.cur;
+    ask("לוותר על המילה?", { yes: "🏳️ כן, לוותר", icon: "🏳️" }).then((y) => {
+      if (y && phase === "draw" && turn === at && turn.cur === cur) moveTo(giveUp(turn));   // still the same word
+    });
+  };
   $("gEnd").onclick = () => { if (phase === "draw") ask("לסיים את התור?", { yes: "⏹ כן, לסיים", icon: "⏹" }).then((y) => { if (y && phase === "draw") endTurn(); }); };
   $("gHot").onclick = () => hotCold("hot");
   $("gCold").onclick = () => hotCold("cold");
@@ -383,6 +418,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     start();
   };
   $("gToSetup").onclick = exit;
+  $("gGallery").onclick = () => openGallery(rid);
 
   function hotCold(k) {
     if (phase !== "draw") return;

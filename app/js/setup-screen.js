@@ -4,6 +4,7 @@ import {
   AGES, CATEGORIES, TWISTS, MAX_PLAYERS, MAX_TEAMS, MIN_TEAMS,
   addPlayer, removePlayer, cycleAge, setTeamCount, movePlayer, shuffleTeams,
   canStart, resetPlayers, resetWords, resetAll, loadSetup, PLAYER_ICONS, playerLabel, freeIcons, setIcon,
+  setTeamLook, TEAM_LOGOS, TEAM_COLORS,
 } from "./setup.js";
 import { VERSION, serverVersion, hardRefresh } from "./version.js";
 import { ask } from "./dialog.js";
@@ -17,7 +18,7 @@ const ERR = {
 };
 const START_ERR = { few: "הוסיפו לפחות שחקן אחד או שחקנית אחת" };
 
-export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = () => {} }) {
+export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = () => {}, onGallery = () => {}, onResetAll = () => {} }) {
   let s = loadSetup(localStorage.getItem(KEY));
   let lastAge = localStorage.getItem("dp.lastAge") || "adult";
 
@@ -28,7 +29,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       <div class="sp"></div>
       <span class="tvpill tv-sync">📺 לא משודר</span>
       <div class="hbtn" title="שידור לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
-      <button class="hbtn" disabled title="גלריה (בקרוב)">🖼️ גלריה</button>
+      <button class="hbtn" id="sGallery" title="כל הציורים">🖼️ גלריה</button>
       <button class="hbtn" id="sOpenSettings" title="הגדרות">⚙️</button>
     </header>
     <main>
@@ -167,6 +168,38 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
   $("sTeams").addEventListener("pointercancel", (e) => endDrag(e, true));
 
   $("sHow").onclick = () => onHowto();
+  $("sGallery").onclick = () => onGallery();
+
+  // ---------- team logo + colour (round 8, idea 7): tap the logo on a team card ----------
+  $("sTeams").addEventListener("click", (e) => {
+    const b = e.target.closest(".tlogo");
+    if (!b) return;
+    const tid = b.closest("[data-tid]").dataset.tid;
+    const open = document.querySelector(".tpick");
+    if (open) { open.remove(); if (open.dataset.tid === tid) return; }
+    const t = s.teams.find((x) => x.id === tid);
+    const pop = Object.assign(document.createElement("div"), { className: "tpick" });
+    pop.dataset.tid = tid;
+    pop.innerHTML = `<b>לוגו</b><div class="lg">${TEAM_LOGOS.map((l) => `<button data-logo="${l}" class="${l === t.logo ? "on" : ""}">${l}</button>`).join("")}</div>
+      <b style="margin-top:12px">צבע</b><div class="cl">${TEAM_COLORS.map((c) => {
+        const taken = s.teams.some((x) => x.id !== tid && x.color === c.color);
+        return `<button data-color="${c.color}" title="${esc(c.name)}" style="background:${c.color}" class="${c.color === t.color ? "on" : ""}" ${taken ? "disabled" : ""}></button>`;
+      }).join("")}</div>`;
+    document.body.append(pop);
+    const r = b.getBoundingClientRect();
+    pop.style.top = Math.min(innerHeight - pop.offsetHeight - 8, r.bottom + 6) + "px";
+    pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.right - pop.offsetWidth)) + "px";
+    pop.onclick = (ev) => {
+      const x = ev.target.closest("button");
+      if (!x || x.disabled) return;
+      pop.remove();
+      commit(setTeamLook(s, tid, x.dataset.logo ? { logo: x.dataset.logo } : { color: x.dataset.color }));
+    };
+    setTimeout(() => document.addEventListener("pointerdown", function off(ev) {
+      if (pop.contains(ev.target) || b.contains(ev.target)) return;
+      pop.remove(); document.removeEventListener("pointerdown", off, true);
+    }, true));
+  });
 
   // ---------- game options ----------
   $("sGame").onclick = (e) => {
@@ -225,6 +258,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
           <button class="danger big" data-reset="all">איפוס מלא</button>
         </div>
         <h3>מתקדם</h3>
+        <div class="row">⭐ מילת זהב – ניקוד כפול, פעם אחת לכל קבוצה במשחק ${sw("golden", st.golden !== false)}</div>
         <div class="row">מצב בדיקה (מידע טכני על המסכים) ${sw("debug", st.debug)}</div>
         <h3>גרסה</h3>
         <div class="vrow">
@@ -243,7 +277,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       if (u) { update(u.dataset.upd); return; }
       const t = e.target.closest("[data-sw],[data-tm],[data-cat],[data-tw],[data-reset]");
       if (!t) return;
-      if (t.dataset.sw) st[t.dataset.sw] = !st[t.dataset.sw];
+      if (t.dataset.sw) st[t.dataset.sw] = t.dataset.sw === "golden" ? st.golden === false : !st[t.dataset.sw];
       else if (t.dataset.tm) st.timer[t.dataset.tm] = Math.min(300, Math.max(15, st.timer[t.dataset.tm] + Number(t.dataset.d)));
       else if (t.dataset.cat) {
         const c = t.dataset.cat;
@@ -258,6 +292,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
         ask(q, { yes: "כן, לאפס", icon: "🧹" }).then((y) => {
           if (!y) return;
           commit(r === "players" ? resetPlayers(s) : r === "words" ? resetWords(s) : resetAll(s));
+          if (r === "all") onResetAll();
           toast("✔ אופס");
           draw();
         });
@@ -289,7 +324,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
     $("sTeams").className = "teams" + (s.teams.length > 2 ? " many" : "");
     $("sTeams").innerHTML = s.teams.map((t) => `
       <div class="team" data-tid="${t.id}" style="border-color:${t.color};background:${t.color}1f">
-        <h3><span class="dot" style="background:${t.color}"></span>${esc(t.name)}<span class="count">${t.players.length}</span></h3>
+        <h3><button class="tlogo" title="לוגו וצבע" style="background:${t.color}">${t.logo || "⭐"}</button><span class="tn">${esc(t.name)}</span><span class="count">${t.players.length}</span></h3>
         ${t.players.map((id) => `<button class="chip" data-pid="${id}" dir="auto">${esc(playerLabel(byId.get(id)))}</button>`).join("")}
       </div>`).join("");
     $("sTCount").textContent = s.teams.length;

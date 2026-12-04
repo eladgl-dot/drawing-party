@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1020">
+<title>מסיבת ציורים – סרטון של ציור</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0f1020;--card:#1e2036;--line:#2f3252;--ink:#eceaff;--muted:#9a9dc0;--accent:#9b84ff;--ok:#22b573}
+  *{box-sizing:border-box} [hidden]{display:none !important}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Rubik,system-ui,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:18px 16px 30px;display:flex;flex-direction:column;gap:12px;text-align:center}
+  .logo{font-size:20px;font-weight:800;color:var(--muted)}
+  h1{margin:0;font-size:34px;line-height:1.15}
+  .who{font-size:18px;color:var(--muted)}
+  .frame{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 6px 24px #0006}
+  #cv,#vid{width:100%;aspect-ratio:16/9;display:block;background:#fff}
+  .status{font-size:18px}
+  .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  .btn{display:block;width:100%;font:inherit;font-size:21px;font-weight:800;border:0;border-radius:16px;padding:14px;color:#fff;text-decoration:none;cursor:pointer}
+  .save{background:var(--ok)} .share{background:#25d366} .again{background:var(--card);border:2px solid var(--line);color:var(--ink)}
+  .err{color:#ff9aa0;font-size:18px}
+  small{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <div class="logo">🎨 מסיבת ציורים</div>
+  <h1 id="word">…</h1>
+  <div class="who" id="who"></div>
+  <div class="frame"><canvas id="cv"></canvas><video id="vid" controls playsinline loop hidden></video></div>
+  <div class="status" id="status">טוענים את הציור…</div>
+  <div class="bar"><i id="prog"></i></div>
+  <a class="btn save" id="save" hidden>⬇️ שמירת הסרטון</a>
+  <button class="btn share" id="share" hidden>📤 שיתוף</button>
+  <button class="btn again" id="again" hidden>🔁 להכין שוב</button>
+  <small id="note"></small>
+</main>
+<script type="module">
+// Phone page from the QR code on the TV / in the gallery (round 8, idea 8): loads one drawing from the game,
+// plays it fast and records that as a video right here in the phone's browser (no server), then Save / Share.
+import { firebaseConfig } from "./config.js";
+import { isValidSessionId } from "./js/core.js";
+import { createRelay } from "./js/relay.js";
+import { createBoard } from "./js/board.js";
+import { replaySteps, stepsDue } from "./js/replay.js";
+
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const sid = q.get("s"), cvId = q.get("c") || "", word = q.get("w") || "", who = q.get("p") || "";
+$("word").textContent = word || "ציור מהמשחק";
+$("who").textContent = who ? "🎨 הציור של ⁨" + who + "⁩" : "";
+const fail = (t) => { $("status").textContent = t; $("status").className = "status err"; };
+if (!isValidSessionId(sid) || !/^[a-z0-9]{1,40}$/.test(cvId)) { fail("הקישור לא שלם. סרקו שוב את הקוד בטלוויזיה."); throw new Error("bad link"); }
+
+const W = 1280, H = 720, LEAD_MS = 600, PLAY_MS = 6000, HOLD_MS = 2200;
+const board = createBoard($("cv"), { wipeMs: 300 });
+board.resize();
+addEventListener("resize", () => board.resize());
+
+// ---------- load every op of the drawing (Firebase sends them in order, then live ones; stop when quiet) ----------
+let relay;
+try { relay = await createRelay({ sessionId: sid, role: "viewer", firebaseConfig }); }
+catch (e) { fail("אין חיבור. בדקו את האינטרנט ונסו שוב."); throw e; }
+const ops = await new Promise((res) => {
+  const got = [];
+  let quiet = 0;
+  const stop = relay.watchCanvas(cvId, (m) => { got.push(m); clearTimeout(quiet); quiet = setTimeout(done, 700); });
+  const done = () => { stop(); res(got); };
+  quiet = setTimeout(done, 4000);                  // nothing at all: give up after 4 s
+});
+if (!ops.length) { fail("הציור לא נמצא. אולי הגלריה נוקתה."); throw new Error("empty"); }
+const steps = replaySteps(ops);
+
+// ---------- the video: the board's picture + the word at the end, drawn on a fixed 1280×720 canvas ----------
+const rec = Object.assign(document.createElement("canvas"), { width: W, height: H });
+const rx = rec.getContext("2d");
+function compose(t, total) {
+  rx.drawImage($("cv"), 0, 0, W, H);
+  rx.fillStyle = "#1f2140cc";                       // small title, top
+  rx.font = "700 30px Rubik, system-ui, sans-serif";
+  rx.textAlign = "center"; rx.direction = "rtl";
+  if (t > LEAD_MS + PLAY_MS) {                       // the word pops up at the end
+    let fs = 84;                                     // long words: smaller letters, so they stay inside the box
+    do rx.font = `800 ${fs}px Rubik, system-ui, sans-serif`; while (rx.measureText(word).width + 90 > W - 80 && (fs -= 4) > 28);
+    const w = Math.min(W - 80, rx.measureText(word).width + 90);
+    rx.fillStyle = "#ffffffee"; rx.strokeStyle = "#22b573"; rx.lineWidth = 10;
+    rx.beginPath(); rx.roundRect ? rx.roundRect((W - w) / 2, H - 200, w, 130, 30) : rx.rect((W - w) / 2, H - 200, w, 130); rx.fill(); rx.stroke();
+    rx.fillStyle = "#127a46"; rx.fillText(word, W / 2, H - 108);
+  }
+  rx.font = "700 26px Rubik, system-ui, sans-serif";
+  rx.fillStyle = "#1f2140aa"; rx.fillText("🎨 מסיבת ציורים", W / 2, 44);
+  $("prog").style.width = Math.min(100, (t / total) * 100) + "%";
+}
+
+function pickType() {
+  if (!window.MediaRecorder) return null;
+  for (const t of ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"]) if (MediaRecorder.isTypeSupported?.(t)) return t;
+  return "";
+}
+
+let lastUrl = "";
+async function make() {
+  if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = ""; }
+  ["save", "share", "again"].forEach((id) => { $(id).hidden = true; });
+  $("vid").hidden = true; $("cv").hidden = false;
+  $("status").className = "status"; $("status").textContent = "מכינים סרטון…";
+  const type = pickType();
+  const total = LEAD_MS + PLAY_MS + HOLD_MS;
+  let recorder = null, chunks = [];
+  if (type !== null && rec.captureStream) {
+    try {
+      recorder = new MediaRecorder(rec.captureStream(30), type ? { mimeType: type, videoBitsPerSecond: 4_000_000 } : undefined);
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    } catch (e) { console.warn(e); recorder = null; }
+  }
+  board.load([]);
+  compose(0, total);
+  recorder && recorder.start(250);
+  const t0 = performance.now();
+  let applied = 0;
+  await new Promise((done) => {
+    const frame = () => {
+      const t = performance.now() - t0;
+      const due = stepsDue(steps.length, t - LEAD_MS, PLAY_MS);
+      for (; applied < due; applied++) { try { board.apply(steps[applied]); } catch {} }
+      board.render();
+      compose(t, total);
+      if (t < total) requestAnimationFrame(frame); else done();
+    };
+    requestAnimationFrame(frame);
+  });
+  if (!recorder) {
+    fail("הדפדפן הזה לא יודע להקליט סרטון. נסו בכרום או בספארי מעודכנים.");
+    $("again").hidden = false;
+    return;
+  }
+  await new Promise((r) => { recorder.onstop = r; recorder.stop(); });
+  const mime = recorder.mimeType || type || "video/webm";
+  const ext = mime.includes("mp4") ? "mp4" : "webm";
+  const blob = new Blob(chunks, { type: mime.split(";")[0] });
+  const url = lastUrl = URL.createObjectURL(blob);
+  const name = `ציור-${(word || "מסיבת-ציורים").replace(/[\\/:*?"<>|\s]+/g, "-")}.${ext}`;
+  $("vid").src = url; $("vid").hidden = false; $("cv").hidden = true;
+  $("vid").play().catch(() => {});
+  $("save").href = url; $("save").download = name; $("save").hidden = false;
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    $("share").hidden = false;
+    $("share").onclick = () => navigator.share({ files: [file], title: word || "מסיבת ציורים" }).catch(() => {});
+  }
+  $("again").hidden = false;
+  $("status").textContent = "✔ הסרטון מוכן";
+  $("note").textContent = ext === "webm" ? "הסרטון בפורמט WebM – מתנגן בוואטסאפ ובכרום." : "";
+}
+$("again").onclick = make;
+await Promise.race([Promise.all(["800 84px Rubik", "700 26px Rubik"].map((f) => document.fonts.load(f, "אב"))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});   // the video uses the game's font
+window.__clip = { get ops() { return ops; } };
+make();
+</script>
+</body>
+</html>

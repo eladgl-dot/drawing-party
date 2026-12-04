@@ -20,12 +20,19 @@ export const freeIcons = (s, exceptId = null) =>
   PLAYER_ICONS.filter((i) => !s.players.some((p) => p.icon === i && p.id !== exceptId));
 
 export const TEAM_DEFS = [
-  { id: "t1", name: "האדומים", color: "#ff5a5f" },
-  { id: "t2", name: "הכחולים", color: "#2d9cff" },
-  { id: "t3", name: "הירוקים", color: "#22b573" },
-  { id: "t4", name: "הכתומים", color: "#ff9f1c" },
-  { id: "t5", name: "הסגולים", color: "#9b84ff" },
+  { id: "t1", name: "האדומים", color: "#ff5a5f", logo: "🦁" },
+  { id: "t2", name: "הכחולים", color: "#2d9cff", logo: "🚀" },
+  { id: "t3", name: "הירוקים", color: "#22b573", logo: "🐲" },
+  { id: "t4", name: "הכתומים", color: "#ff9f1c", logo: "🦊" },
+  { id: "t5", name: "הסגולים", color: "#9b84ff", logo: "🦄" },
 ];
+/** Team colours to choose from (owner round 8, idea 7): the team's name follows its colour. White text must read on each. */
+export const TEAM_COLORS = [
+  ...TEAM_DEFS.map(({ color, name }) => ({ color, name })),
+  { color: "#ff6fb5", name: "הוורודים" },
+  { color: "#14b8a6", name: "הטורקיזים" },
+];
+export const TEAM_LOGOS = ["🦁", "🚀", "🐲", "🦊", "🦄", "🐯", "🐼", "⚡", "🔥", "🌈", "👑", "🍕"];
 
 export const CATEGORIES = [
   { id: "animals", label: "חיות" }, { id: "food", label: "אוכל" }, { id: "objects", label: "חפצים" },
@@ -47,11 +54,12 @@ export const TWISTS = [
   { id: "pixel", icon: "👾", label: "פיקסלים", desc: "הקווים יוצאים מקוביות" },
   { id: "gravity", icon: "🍎", label: "כוח משיכה", desc: "הקווים נופלים למטה" },
   { id: "wobbly", icon: "🌀", label: "קווים רועדים", desc: "כל קו יוצא גלי" },
+  { id: "wiper", icon: "🧽", label: "מגב", desc: "כל כמה שניות מגב עובר ומורח את הציור" },
 ];
 
 export function defaultSetup() {
   return {
-    v: 1,
+    v: 2,
     players: [],
     teams: TEAM_DEFS.slice(0, 2).map((t) => ({ ...t, players: [] })),
     mode: "single",            // "single" | "multi"
@@ -65,10 +73,11 @@ export function defaultSetup() {
       showCategory: false,     // category hint on the TV
       twists: Object.fromEntries(TWISTS.map((t) => [t.id, true])),
       sounds: true,
-      tvDark: false,           // TV light by default (owner answer round 2)
+      tvDark: true,            // TV dark by default (owner round 8; was light since round 2)
       zoom: true,
       debug: false,            // test info: ⚙️ pop-up on the drawing screen + TV test pills (owner answer 10A)
       hotCold: true,
+      golden: true,            // one golden word (double points) per team per game (owner round 8)
     },
     usedWords: [],
     gallery: [],
@@ -139,12 +148,32 @@ export function setTeamCount(s, count) {
   if (count > n.teams.length) {
     for (const def of TEAM_DEFS) {
       if (n.teams.length >= count) break;
-      if (!n.teams.some((t) => t.id === def.id)) n.teams.push({ ...def, players: [] });
+      if (n.teams.some((t) => t.id === def.id)) continue;
+      const team = { ...def, players: [] };
+      if (n.teams.some((t) => t.color === team.color)) {       // another team chose this colour: take a free one
+        const free = TEAM_COLORS.find((c) => !n.teams.some((t) => t.color === c.color));
+        if (free) Object.assign(team, free);
+      }
+      n.teams.push(team);
     }
   } else if (count < n.teams.length) {
     const removed = n.teams.splice(count);
     for (const t of removed) for (const p of t.players) smallestTeam(n).players.push(p);
   }
+  return n;
+}
+
+/** Change a team's logo and/or colour. The name follows the colour (האדומים, הכחולים…).
+ *  Unchanged when the logo is not in the list or another team already has the colour. */
+export function setTeamLook(s, teamId, { logo, color } = {}) {
+  const t = s.teams.find((x) => x.id === teamId);
+  if (!t) return s;
+  if (logo != null && !TEAM_LOGOS.includes(logo)) return s;
+  const c = color != null ? TEAM_COLORS.find((x) => x.color === color) : null;
+  if (color != null && (!c || s.teams.some((x) => x.id !== teamId && x.color === color))) return s;
+  const n = clone(s), nt = n.teams.find((x) => x.id === teamId);
+  if (logo != null) nt.logo = logo;
+  if (c) { nt.color = c.color; nt.name = c.name; }
   return n;
 }
 
@@ -245,7 +274,8 @@ export function loadSetup(json) {
     .map((t, i) => ({
       id: t.id,
       name: typeof t.name === "string" && t.name ? t.name : TEAM_DEFS[i].name,
-      color: typeof t.color === "string" && t.color ? t.color : TEAM_DEFS[i].color,
+      color: /^#([0-9a-f]{3}){1,2}$/i.test(t.color) ? t.color : TEAM_DEFS[i].color,
+      logo: TEAM_LOGOS.includes(t.logo) ? t.logo : TEAM_DEFS[i].logo,
       players: (Array.isArray(t.players) ? t.players : []).filter((p) => ids.has(p) && !placed.has(p) && placed.add(p)),
     }));
   if (teams.length >= MIN_TEAMS) s.teams = teams;
@@ -257,9 +287,10 @@ export function loadSetup(json) {
   if (typeof raw.crazy === "boolean") s.crazy = raw.crazy;
 
   const rs = raw.settings && typeof raw.settings === "object" ? raw.settings : {};
-  for (const k of ["timerOn", "showCategory", "sounds", "tvDark", "zoom", "hotCold", "debug"]) {
+  for (const k of ["timerOn", "showCategory", "sounds", "tvDark", "zoom", "hotCold", "debug", "golden"]) {
     if (typeof rs[k] === "boolean") s.settings[k] = rs[k];
   }
+  if (!(raw.v >= 2)) s.settings.tvDark = true;      // round 8: the TV turns dark once for setups saved before (light was only the old default)
   if (rs.timer && typeof rs.timer === "object") {
     for (const a of AGE_IDS) if (rs.timer[a] != null) s.settings.timer[a] = clamp(rs.timer[a], 10, 600);
   }
@@ -271,6 +302,6 @@ export function loadSetup(json) {
     for (const t of TWISTS) if (typeof rs.twists[t.id] === "boolean") s.settings.twists[t.id] = rs.twists[t.id];
   }
   if (Array.isArray(raw.usedWords)) s.usedWords = raw.usedWords.filter((w) => typeof w === "string");
-  if (Array.isArray(raw.gallery)) s.gallery = raw.gallery;
+  if (Array.isArray(raw.gallery)) s.gallery = raw.gallery.filter((g) => g && typeof g.cv === "string" && typeof g.rid === "string");
   return s;
 }

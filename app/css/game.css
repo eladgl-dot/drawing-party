@@ -102,3 +102,20 @@ body.running .corner{left:164px}
 .gscr .twbig{margin-top:14px;background:#fff;color:#1f2140;border-radius:22px;padding:12px 26px;display:flex;flex-direction:column;align-items:center;gap:2px;
   box-shadow:0 6px 0 #0003}
 .gscr .twbig b{font-size:44px} .gscr .twbig span{font-size:24px;opacity:.85}
+
+/* ---------- round 8 ---------- */
+/* game buttons in a column on the left of the canvas (owner round 8, mockup 2026-12-03-round8.html) */
+#gActs{left:12px;top:84px;bottom:12px;width:126px;flex-direction:column;gap:10px}
+/* the word and the clock sit above the canvas, not over it (canvas top = 94 px) */
+.gword{font-size:clamp(32px,3.6vw,46px);padding:2px 26px}
+.gword small{font-size:16px}
+.gtimer{font-size:40px;padding:2px 14px}
+#gActs .act{flex:1;height:auto;min-height:0;padding:4px 6px;justify-content:center;font-size:21px;text-align:center;line-height:1.1}
+#gActs .act.ok{flex:2;font-size:24px;padding:4px}
+#gActs .act.hc{flex-direction:column;gap:2px}
+#gActs .act.hc svg{width:34px;height:34px}
+.act.give{background:#3a3018;border-color:#8a6a10;color:#ffd75e}
+/* golden word: gold label on the tablet, gold countdown */
+.gword.golden{background:linear-gradient(135deg,#ffe58a,#f5c518 55%,#d9a400);color:#4a3200;box-shadow:0 0 0 3px #fff5,0 4px 18px #f5c51888}
+#gCount.golden{color:#4a3200}
+#gCount.golden .num{text-shadow:0 4px 0 #fff8}

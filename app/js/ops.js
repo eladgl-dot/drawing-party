@@ -7,10 +7,14 @@
 //   {type:"del",   id, target}                        stroke eraser removed `target`
 //   {type:"undo",  target}                            undo any earlier op (also del / bg / clear)
 //   {type:"clear", id}
+//   {type:"del",   id, target:WIPE}                    Wiper twist: smear everything drawn so far (round 8). Sent as a
+//                                                     "del" so the published database rules need no change.
 // apply() returns {kind}: "add" (draw only the new item), "append" (+item, from: first new point),
 // "bg" (background changed, ink unchanged), "rebuild" (redraw everything), "none".
 import { unflatten } from "./core.js";
 import { decodeRuns } from "./fill.js";
+
+export const WIPE = "*wipe";
 
 export class Model {
   constructor(defaultBg = "#ffffff") {
@@ -52,6 +56,11 @@ export class Model {
         this._push({ id: msg.id, type: "bg", c: msg.c });
         return { kind: "bg" };
       case "del":
+        if (msg.target === WIPE) {
+          const item = { id: msg.id, type: "wipe" };
+          this._push(item);
+          return { kind: "wipe", item };
+        }
         this._push({ id: msg.id, type: "del", target: msg.target });
         return { kind: "rebuild" };
       case "clear":
@@ -74,6 +83,9 @@ export class Model {
   /** Drawable items (stroke, shape, fill) in draw order, after undo / delete / clear. */
   visible() { return this._state().items; }
 
+  /** What the board paints, in order: the drawable items plus the wipes (smears) between them. */
+  layers() { return this._state().layers; }
+
   _push(op) {
     this.ops.push(op);
     if (op.id) this.byId.set(op.id, op);
@@ -91,8 +103,9 @@ export class Model {
       if (o.type === "clear") lastClear = i;
       if (o.type === "bg") bg = o.c;
     });
-    const items = live.filter((o, i) => i > lastClear && (o.type === "stroke" || o.type === "shape" || o.type === "fill") && !deleted.has(o.id));
-    this._cache = { bg, items, set: new Set(items) };
+    const layers = live.filter((o, i) => i > lastClear && (o.type === "stroke" || o.type === "shape" || o.type === "fill" || o.type === "wipe") && !deleted.has(o.id));
+    const items = layers.filter((o) => o.type !== "wipe");
+    this._cache = { bg, items, layers, set: new Set(items) };
     return this._cache;
   }
 }

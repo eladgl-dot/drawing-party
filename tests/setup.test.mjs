@@ -18,12 +18,12 @@ test("defaults: 2 teams, single word, timer per age, all categories and twists o
   assert.equal(s.settings.timer.k, 90);
   assert.equal(s.settings.timer.adult, 45);
   assert.deepEqual(s.settings.categories, CATEGORIES.map((c) => c.id));
-  assert.equal(Object.keys(s.settings.twists).length, 12);
+  assert.equal(Object.keys(s.settings.twists).length, 13);           // 12 + Wiper (round 8)
   assert.ok(Object.values(s.settings.twists).every(Boolean));
   assert.equal(s.settings.showCategory, false);
   assert.equal(s.settings.hotCold, true);
   assert.equal(AGES.length, 5);
-  assert.equal(TWISTS.length, 12);
+  assert.equal(TWISTS.length, 13);
 });
 
 test("add player: trimmed, joins the smallest team, validation", () => {

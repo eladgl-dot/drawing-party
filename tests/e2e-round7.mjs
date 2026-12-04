@@ -22,11 +22,11 @@ const watch = (p, tag) => {
   p.on("dialog", (d) => { browserDialogs++; d.accept(); });
 };
 const tab = await ctx.newPage(); watch(tab, "tablet");
-const setup = { v: 1,
+const setup = { v: 2,
   players: [{ id: "pa", name: "ליב", age: "adult" }, { id: "pb", name: "נועה", age: "k" }],
   teams: [{ id: "t1", name: "האדומים", color: "#ff5a5f", players: ["pa"] }, { id: "t2", name: "הכחולים", color: "#2d9cff", players: ["pb"] }],
   mode: "multi", wordsPerTurn: 1, cycles: 1,
-  settings: { timerOn: true, timer: { adult: 60, k: 60 }, showCategory: true, hotCold: true, tvDark: true }, usedWords: [] };
+  settings: { golden: false, timerOn: true, timer: { adult: 60, k: 60 }, showCategory: true, hotCold: true, tvDark: true }, usedWords: [] };
 await tab.goto(BASE + "?local");
 await tab.evaluate((s) => { localStorage.clear(); localStorage.setItem("dp.howtoSeen", "1"); localStorage.setItem("dp.setup", JSON.stringify(s)); }, setup);
 await tab.reload();
@@ -61,7 +61,7 @@ const cx = (await tab.locator("#clear").boundingBox()).x, ux = (await tab.locato
 ok("clear and undo swapped (clear on the outside)", cx > ux, `clear ${cx} undo ${ux}`);
 
 // quick colours
-ok("4 quick colours next to the tools button", (await tab.locator("#quick .qc").count()) === 4);
+ok("4 quick colours in the tool bar", (await tab.locator("#quick .qc[data-c]").count()) === 4);
 await T(() => window.__dp.setTool("erase"));
 await tab.click("#quick .qc[title='אדום']");
 ok("quick colour: picks the colour and the brush", (await T(() => window.__dp.st.color + " " + window.__dp.st.tool)) === "#ff5a5f brush");

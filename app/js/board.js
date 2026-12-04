@@ -2,10 +2,13 @@
 // shown scaled on a screen canvas. Used by the tablet (with zoom) and the TV (always full).
 import { Model } from "./ops.js";
 import { MODEL_W, MODEL_H } from "./geom.js";
+import { smearStrip, newCarry } from "./smear.js";
+import { WIPE_MS } from "./twists.js";
 
 const DEFAULT_BG = "#ffffff";
 
-export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
+/** wipeMs: how long a Wiper sweep takes on screen (0 = at once); onWipe(): a sweep starts (sound). */
+export function createBoard(canvas, { bg = DEFAULT_BG, wipeMs = WIPE_MS, onWipe = () => {} } = {}) {
   let model = new Model(bg);
   const ink = document.createElement("canvas");
   ink.width = MODEL_W; ink.height = MODEL_H;
@@ -83,14 +86,61 @@ export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
     if (item.type === "stroke") drawStroke(item, from);
     else if (item.type === "shape") drawShape(item);
     else if (item.type === "fill") drawFill(item);
+    else if (item.type === "wipe") smearCols(0, MODEL_W, newCarry(MODEL_H));
+  }
+
+  // ---------- Wiper (round 8): smear the ink right → left; on screen the blade sweeps over wipeMs ----------
+  function smearCols(x0, x1, carry) {
+    if (x1 <= x0) return;
+    const im = ictx.getImageData(x0, 0, x1 - x0, MODEL_H);
+    smearStrip(im.data, x1 - x0, MODEL_H, carry);
+    ictx.putImageData(im, x0, 0);
+  }
+  let sweep = null;                              // {x: columns left of x are still to do, carry, t0, raf}
+  function finishSweep() {                       // do the rest at once (a new sweep, a new picture)
+    if (!sweep) return;
+    cancelAnimationFrame(sweep.raf);
+    smearCols(0, sweep.x, sweep.carry);
+    sweep = null;
+  }
+  function startSweep() {
+    finishSweep();
+    onWipe();
+    if (!wipeMs) { smearCols(0, MODEL_W, newCarry(MODEL_H)); schedule(); return; }
+    sweep = { x: MODEL_W, carry: newCarry(MODEL_H), t0: performance.now(), raf: 0 };
+    const step = () => {
+      if (!sweep) return;
+      const to = Math.max(0, Math.floor(MODEL_W * (1 - (performance.now() - sweep.t0) / wipeMs)));
+      smearCols(to, sweep.x, sweep.carry);
+      sweep.x = to;
+      render();
+      if (to > 0) sweep.raf = requestAnimationFrame(step);
+      else { sweep = null; schedule(); }
+    };
+    sweep.raf = requestAnimationFrame(step);
+  }
+  function drawBlade(W, H, k) {                  // the wiper blade at the sweep's edge, over the picture
+    const x = view.ox * k + (sweep.x / MODEL_W) * W * view.s, top = view.oy * k, h = H * view.s, bw = Math.max(6, W * 0.012 * view.s);
+    ctx.save();
+    ctx.translate(x, top + h / 2);
+    ctx.rotate(0.12);
+    ctx.fillStyle = "#1f2140";
+    ctx.shadowColor = "#0006"; ctx.shadowBlur = bw;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(-bw / 2, -h * 0.62, bw, h * 1.24, bw / 2) : ctx.rect(-bw / 2, -h * 0.62, bw, h * 1.24);
+    ctx.fill();
+    ctx.fillStyle = "#9aa0a6";                   // rubber edge
+    ctx.fillRect(-bw / 2 - bw * 0.35, -h * 0.62, bw * 0.35, h * 1.24);
+    ctx.restore();
   }
 
   function rebuild() {
+    if (sweep) { cancelAnimationFrame(sweep.raf); sweep = null; }   // the redraw smears every wipe in full
     ictx.clearRect(0, 0, MODEL_W, MODEL_H);
     const now = fxNow();
     fxActive = false;
-    for (const item of model.visible()) {
-      if (!fx) { drawItem(item, 0); continue; }
+    for (const item of model.layers()) {
+      if (!fx || item.type === "wipe") { drawItem(item, 0); continue; }
       if (!born.has(item)) touch(item);
       const e = fx(item, now - born.get(item), lowest);
       if (!e.done) fxActive = true;
@@ -124,6 +174,7 @@ export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
       ctx.setTransform((W * view.s) / MODEL_W, 0, 0, (H * view.s) / MODEL_H, view.ox * k, view.oy * k);
       preview(ctx, shapePath);
     }
+    if (sweep) { ctx.setTransform(1, 0, 0, 1, 0, 0); drawBlade(W, H, Number.isFinite(k) ? k : 1); }
   }
   // The default white background is shown as "paper": white in the middle, fading to light grey at the
   // edges (owner request). It follows zoom. A chosen background colour is flat. The fill bucket still
@@ -161,6 +212,7 @@ export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
     view,
     /** Show another picture: replace everything with these ops (one canvas per word). */
     load(msgs = []) {
+      if (sweep) { cancelAnimationFrame(sweep.raf); sweep = null; }
       model = new Model(bg);
       for (const m of msgs) { try { model.apply(m); } catch (e) { console.warn("bad op skipped", m, e); } }
       Object.assign(view, { s: 1, ox: 0, oy: 0 });
@@ -170,6 +222,11 @@ export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
     },
     apply(msg) {
       const r = model.apply(msg);
+      if (r.kind === "wipe") {
+        if (dirty) { dirty = false; rebuild(); }    // the smear must see the picture as it is now
+        startSweep();
+        return r;
+      }
       if (r.item) touch(r.item);
       if (fx) { if (r.kind !== "none") { dirty = true; if (fxPausedAt) schedule(); else wake(); } return r; }   // the effect loop redraws
       else if (dirty) { /* a full redraw is pending and will include this item */ }
@@ -202,8 +259,18 @@ export function createBoard(canvas, { bg = DEFAULT_BG } = {}) {
       if (on && !fxPausedAt) fxPausedAt = performance.now();
       else if (!on && fxPausedAt) { fxShift += performance.now() - fxPausedAt; fxPausedAt = 0; wake(); }
     },
+    /** Draw the whole picture (background + ink, no zoom) into another canvas, e.g. a gallery thumbnail. */
+    snapshot(target) {
+      finishSweep();
+      if (dirty) { dirty = false; rebuild(); }
+      const x = target.getContext("2d");
+      x.fillStyle = model.bg; x.fillRect(0, 0, target.width, target.height);
+      x.imageSmoothingQuality = "high";
+      x.drawImage(ink, 0, 0, target.width, target.height);
+    },
     /** The full picture (background + ink) as RGBA pixels, 1920x1080, for the fill bucket. */
     pixels() {
+      finishSweep();                                 // a fill mid-sweep sees the finished smear, like the TV will
       if (dirty) { dirty = false; rebuild(); }       // a fill right after an undo must see the new picture
       const c = document.createElement("canvas");
       c.width = MODEL_W; c.height = MODEL_H;

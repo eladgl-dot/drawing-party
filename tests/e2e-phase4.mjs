@@ -59,7 +59,7 @@ const setup = {
   players: [{ id: "pa", name: "אבא", icon: "🦁", age: "adult" }, { id: "pb", name: longName.slice(0, 20), age: "k" }],
   teams: [{ id: "t1", name: "האדומים", color: "#ff5a5f", players: ["pa"] }, { id: "t2", name: "הכחולים", color: "#2d9cff", players: ["pb"] }],
   mode: "multi", wordsPerTurn: 3, cycles: 1,
-  settings: { timerOn: true, timer: { adult: 60, k: 10 }, showCategory: false, hotCold: true, tvDark: false, sounds: true },
+  settings: { golden: false, timerOn: true, timer: { adult: 60, k: 10 }, showCategory: false, hotCold: true, tvDark: false, sounds: true },
   usedWords: [],
 };
 await tab.goto(BASE + "?local");

@@ -83,6 +83,21 @@ export function createSounds(enabled = () => true) {
     hot: (a) => note(a, 400, 0, 0.25, "sine", 0.15, 900),
     cold: (a) => note(a, 900, 0, 0.25, "sine", 0.15, 380),
     go: (a) => note(a, 880, 0, 0.3, "triangle", 0.2),
+    // round 8: golden word – a sparkly rising run; wiper – a short "swish" of filtered noise
+    golden: (a) => {
+      [784, 988, 1175, 1568, 1976, 2349].forEach((f, i) => note(a, f, i * 0.07, 0.5, "triangle", 0.14));
+      note(a, 2637, 0.45, 0.9, "sine", 0.1, 3136);
+    },
+    swish: (a) => {
+      const len = 0.55, buf = a.createBuffer(1, Math.round(a.sampleRate * len), a.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime;
+      src.buffer = buf; bp.type = "bandpass"; bp.Q.value = 1.2;
+      bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(500, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      src.connect(bp).connect(g).connect(a.destination);
+      src.start(t); src.stop(t + len + 0.02);
+    },
   };
   return {
     log,

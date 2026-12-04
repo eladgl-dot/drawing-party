@@ -24,17 +24,28 @@
   .fab{position:fixed;width:58px;height:58px;border-radius:18px;background:var(--card);border:2px solid var(--line);
     display:grid;place-items:center;font-size:34px;box-shadow:0 4px 14px #0005;z-index:5;padding:0}
   .fab:active,.act:active{transform:translateY(1px)}
-  #toolsBtn{bottom:12px;left:50%;transform:translateX(-50%);width:76px;height:76px;border-radius:24px}
-  #toolsBtn:active{transform:translateX(-50%) translateY(1px)}
-  #toolsBtn .sw{display:none}
-  /* quick colours next to the tools button (owner round 7) */
-  #quick{position:fixed;bottom:21px;left:calc(50% + 52px);direction:ltr;display:flex;gap:8px;z-index:5}
-  #quick .qc{box-sizing:border-box;width:46px;height:46px;border-radius:50%;border:3px solid var(--line);box-shadow:0 2px 8px #0005;padding:0}
+  /* tool bar under the canvas (owner round 8, 45A–47A): more · quick colours · sizes · tools · clear · undo */
+  #tbar{position:fixed;bottom:10px;height:70px;display:flex;align-items:center;justify-content:center;gap:9px;direction:ltr;z-index:5}
+  #tbar .grp{display:flex;align-items:center;gap:8px}
+  #tbar .sep{width:2px;height:44px;background:var(--line);flex:none}
+  #tbar .tb{width:70px;height:64px;border-radius:16px;background:var(--card);border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:0;padding:0;box-shadow:0 4px 14px #0005;font-size:28px;line-height:1}
+  #tbar .tb i{display:grid;place-items:center;font-style:normal;height:34px}
+  #tbar .tb small{font-size:13px;color:var(--muted);font-weight:500}
+  #tbar .tb.on{background:var(--accent);border-color:#b9a8ff} #tbar .tb.on small{color:#fff}
+  #tbar .tb:disabled,#tbar .qc:disabled,#tbar .sz:disabled{opacity:.3}
+  #quick .qc{box-sizing:border-box;width:44px;height:44px;border-radius:50%;border:3px solid var(--line);box-shadow:0 2px 8px #0005;padding:0;flex:none}
   #quick .qc.on{border-color:#fff;outline:3px solid var(--accent);outline-offset:1px}
-  #quick .qc:disabled{opacity:.35}
+  #curColor{width:50px !important;height:50px !important;position:relative}
+  #curColor::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:3px solid transparent;
+    background:conic-gradient(#ff5a5f,#ffd23f,#22b573,#2d9cff,#7b5cff,#ff5a5f) border-box;-webkit-mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0)}
+  #sizes .sz{width:50px;height:50px;border-radius:14px;background:#f4f4fa;border:2px solid var(--line);display:grid;place-items:center;padding:0;box-shadow:0 4px 14px #0005}
+  #sizes .sz i{display:block;border-radius:50%;background:var(--ink)}
+  #sizes .sz.on{background:#fff;border-color:#fff;outline:3px solid var(--accent);outline-offset:1px}
+  #tbar #barShapes{display:none} .tw-shapesOnly #tbar #barShapes{display:flex} .tw-shapesOnly #toolGrid [data-tool=brush],.tw-shapesOnly #toolGrid [data-tool=erase]{display:none}
   @media (max-width:1150px){
-    #quick{direction:ltr;display:grid;grid-template-columns:repeat(2,36px);gap:6px;bottom:12px;left:calc(50% + 48px)}
-    #quick .qc{width:36px;height:36px}
+    #tbar{gap:6px} #tbar .grp{gap:5px} #tbar .tb{width:56px;height:58px;font-size:24px} #tbar .tb small{font-size:11px}
+    #quick .qc{width:36px;height:36px} #curColor{width:40px !important;height:40px !important} #sizes .sz{width:42px;height:42px}
   }
   .corner{position:fixed;top:12px;left:12px;display:flex;gap:8px;z-index:5;align-items:center}
   .corner .fab{position:static}
@@ -43,6 +54,7 @@
   .tvpill.ok{background:#123726e6;border-color:#1f6b45;color:#6ee7a8}
   .tvpill.bad{background:#3a1d28e6;border-color:#7a2c3c;color:#ff9aa0}
   .side{position:fixed;bottom:12px;display:flex;gap:8px;z-index:5}
+  #zoomBadge{position:fixed;z-index:5}
   .side.r{right:12px} .side.l{left:12px}
   .act{height:58px;padding:0 18px;border-radius:18px;background:var(--card);border:2px solid var(--line);
     display:flex;align-items:center;gap:8px;font-weight:700;font-size:21px;box-shadow:0 4px 14px #0005}
@@ -51,7 +63,7 @@
 
   /* pop-ups */
   .pop{position:fixed;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:14px;z-index:6;box-shadow:0 14px 40px #0008}
-  #toolsPop{bottom:100px;left:50%;transform:translateX(-50%);width:316px;max-height:calc(100vh - 116px);overflow:auto}
+  #toolsPop{bottom:92px;width:340px;max-height:calc(100vh - 108px);overflow:auto}
   .pop h4{margin:6px 0 8px;font-size:16px;color:var(--muted);font-weight:500}
   .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
   .t{aspect-ratio:1;border-radius:14px;background:var(--card2);border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:29px;gap:2px}
@@ -88,8 +100,9 @@
 <div id="stage"><canvas id="pad"></canvas></div>
 <div class="hint" id="hint">ציירו כאן – הציור יופיע בטלוויזיה</div>
 
-<!-- top-left: Cast + test settings -->
+<!-- top-left: home (free drawing only) + Cast + test settings -->
 <div class="corner">
+  <button class="fab" id="home" title="חזרה להגדרות">🏠</button>
   <div class="fab" title="שידור לטלוויזיה"><google-cast-launcher></google-cast-launcher></div>
   <button class="fab" id="setBtn" title="הגדרות בדיקה">⚙️</button>
   <span class="tvpill bad" id="syncErr" hidden title="ציור לא הגיע לטלוויזיה. בדקו את החיבור לאינטרנט">⚠️ לא מסונכרן</span>
@@ -117,42 +130,47 @@
   <span class="muted">הגדרות זמניות לבדיקה (שלב 1)</span>
 </div>
 
-<!-- top-right: tools -->
-<button class="fab" id="toolsBtn" title="כלים"><span id="toolIcon"></span><span class="sw" id="toolColor"></span></button>
-<div id="quick"></div>
+<!-- bottom: tool bar (left to right, as the mockup docs/mockups/2026-12-03-tablet-rails.html, option A) -->
+<div id="tbar">
+  <button class="tb" id="moreBtn" title="עוד כלים, כל הצבעים, עובי מדויק"><i>⋯</i><small>עוד</small></button>
+  <span class="sep"></span>
+  <div class="grp" id="quick"></div>
+  <span class="sep"></span>
+  <div class="grp" id="sizes">
+    <button class="sz" data-size="0" title="דק"><i></i></button>
+    <button class="sz" data-size="1" title="בינוני"><i></i></button>
+    <button class="sz" data-size="2" title="עבה"><i></i></button>
+  </div>
+  <span class="sep"></span>
+  <div class="grp" id="barShapes">
+    <button class="tb" data-bshape="ellipse" title="עיגול"><i>◯</i><small>עיגול</small></button>
+    <button class="tb" data-bshape="rect" title="מלבן"><i>▭</i><small>מלבן</small></button>
+    <button class="tb" data-bshape="tri" title="משולש"><i>△</i><small>משולש</small></button>
+  </div>
+  <div class="grp" id="toolGrid">
+    <button class="tb" data-tool="fill" title="דלי – מילוי שטח"><i></i><small>דלי</small></button>
+    <button class="tb" data-tool="erase" title="מחק"><i></i><small>מחק</small></button>
+    <button class="tb" data-tool="brush" title="מכחול"><i></i><small>מכחול</small></button>
+  </div>
+  <span class="sep"></span>
+  <button class="tb" id="undo" disabled title="ביטול הפעולה האחרונה"><i>↶</i><small>אחורה</small></button>
+  <button class="tb" id="clear" title="ניקוי כל הציור"><i>🗑️</i><small>ניקוי</small></button>
+</div>
+<button class="act" id="zoomBadge" hidden title="חזרה לגודל רגיל">🔍 ×1.0</button>
 <div class="pop" id="toolsPop" hidden>
-  <h4>כלי</h4>
-  <div class="grid" id="toolGrid">
-    <button class="t" data-tool="brush"><i></i><small>מכחול</small></button>
-    <button class="t" data-tool="erase"><i></i><small>מחק</small></button>
+  <h4>עוד כלים</h4>
+  <div class="grid" id="moreTools">
     <button class="t" data-tool="strokeErase"><i></i><small>מחק קו</small></button>
-    <button class="t" data-tool="fill"><i></i><small>דלי</small></button>
-    <button class="t" data-tool="shape"><i></i><small>צורות</small></button>
+    <button class="t" data-mshape="line"><i>╱</i><small>קו ישר</small></button>
+    <button class="t" data-mshape="ellipse"><i>◯</i><small>עיגול</small></button>
+    <button class="t" data-mshape="rect"><i>▭</i><small>מלבן</small></button>
+    <button class="t" data-mshape="tri"><i>△</i><small>משולש</small></button>
   </div>
-  <div id="shapeRow" hidden>
-    <h4>צורה</h4>
-    <div class="shapes" id="shapes">
-      <button data-shape="line" title="קו">╱</button>
-      <button data-shape="ellipse" title="עיגול">◯</button>
-      <button data-shape="rect" title="מלבן">▭</button>
-      <button data-shape="tri" title="משולש">△</button>
-    </div>
-  </div>
-  <h4>צבע</h4>
+  <h4>כל הצבעים</h4>
   <div class="colors" id="colors"></div>
-  <h4 id="widthLabel">עובי</h4>
+  <h4 id="widthLabel">עובי מדויק</h4>
   <div class="wrow"><input type="range" id="width" min="1" max="30"><div class="dotbox"><span id="widthDot"></span></div></div>
   <button class="wide" id="bgBtn">🖼️ צבע הרקע = הצבע הנבחר</button>
-</div>
-
-<!-- bottom -->
-<div class="side r">
-  <button class="act" id="clear">🗑️ ניקוי</button>
-  <button class="act" id="undo" disabled title="ביטול הפעולה האחרונה">↶ צעד אחורה</button>
-</div>
-<div class="side l">
-  <button class="act" id="home" title="חזרה להגדרות">🏠</button>
-  <button class="act" id="zoomBadge" hidden title="חזרה לגודל רגיל">🔍 ×1.0</button>
 </div>
 </div><!-- /drawScreen -->
 <script type="module">
@@ -169,7 +187,9 @@ import { VERSION, serverVersion, hardRefresh, registerServiceWorker } from "./js
 import { ask } from "./js/dialog.js";
 import { toolIcon } from "./js/icons.js";
 import { runHowto, HOWTO_MS } from "./js/howto.js";
-import { twistTools, noUndo, snapPoint, gridWalk, PIXEL, wobbleOffset, rainbowAt, shrinkFrame, clampTo, boardFx, shrinkProgress } from "./js/twists.js";
+import { openGallery } from "./js/gallery-view.js";
+import { twistTools, noUndo, snapPoint, gridWalk, PIXEL, wobbleOffset, rainbowAt, shrinkFrame, clampTo, boardFx, shrinkProgress, nextWipeDelay } from "./js/twists.js";
+import { WIPE } from "./js/ops.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -193,21 +213,29 @@ $("mode").className = "pill " + (relay.mode === "firebase" ? "ok" : "");
 $("sid").textContent = "משחק " + sessionId;
 
 // ================= board =================
-const pad = $("pad"), board = createBoard(pad);
+const pad = $("pad"), board = createBoard(pad, { onWipe: () => play && play.sfx.play("swish") });
 // Crazy Mode overlay over the canvas: shrinking frame, 🔒 lock, blackout (Phase 6)
 const twOver = Object.assign(document.createElement("div"), { id: "twOver" });
 twOver.innerHTML = `<div id="twFrame" hidden></div><div id="twLock" hidden>🔒<span>הקו נגמר – אסור היה להרים את האצבע!</span></div><div id="twNote" hidden></div>`;
 pad.after(twOver);
 let twist = null, twInfo = null, twTimer = 0;     // current twist (null = none)
 const lockedCvs = new Set();                      // One Line: canvases whose one line is done
+// The canvas sits between the top bar (word / timer), the tool bar under it and, in a game, the column of
+// game buttons on the left (owner round 8): no button covers the drawing.
+const AREA = { top: 94, bottom: 88, left: 12, right: 12, leftGame: 150 };
 function layout() {
-  const r = fitCanvas(innerWidth, innerHeight);
+  const running = document.body.classList.contains("running");
+  const x0 = running ? AREA.leftGame : AREA.left, w = innerWidth - x0 - AREA.right, h = innerHeight - AREA.top - AREA.bottom;
+  const f = fitCanvas(w, h), r = { x: x0 + f.x, y: AREA.top + f.y, w: f.w, h: f.h };
   Object.assign(pad.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
   Object.assign(twOver.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+  Object.assign($("tbar").style, { left: r.x + "px", width: r.w + "px" });
+  Object.assign($("zoomBadge").style, { left: r.x + 10 + "px", top: r.y + 10 + "px" });
   board.resize();
 }
 layout();
 addEventListener("resize", layout);
+new MutationObserver(layout).observe(document.body, { attributes: true, attributeFilter: ["class"] });   // game started / ended
 
 // ================= screens: setup ↔ game (play.js runs the turns) =================
 const setupScreen = initSetupScreen($("setup"), {
@@ -225,7 +253,18 @@ const setupScreen = initSetupScreen($("setup"), {
     play.start();
   },
   onHowto: () => startHowto(),
+  onGallery: () => showGallery(),
+  onResetAll: () => { store.clear(); relay.clearCanvases().catch(() => toast("⚠️ הציורים בענן לא נמחקו – בדקו את האינטרנט")); },
 });
+
+// ================= gallery (round 8) =================
+function showGallery(focusRid = null) {
+  openGallery({
+    getList: () => setupScreen.setup.gallery || [],
+    async clear() { await relay.clearCanvases(); store.clear(); setupScreen.update({ ...setupScreen.setup, gallery: [] }); },
+    relay, sid: sessionId, base: new URL("./", location.href).href, focusRid, toast,
+  });
+}
 
 // ================= how to play (owner answer: TV by default; no TV → ask) =================
 let howtoEnd = null;
@@ -328,19 +367,23 @@ relay.onError((e) => {
   $("syncErr").hidden = false;
 });
 
-// ================= tools state + pop-up =================
+// ================= tools: the bar under the canvas + the "⋯ more" pop-up (owner round 8, 45A–47A) =================
 const PALETTE = ["#1f2140", "#ffffff", "#9aa0a6", "#8b5a2b", "#ff5a5f", "#ff9f1c", "#ffd23f",
                  "#22b573", "#00c2c7", "#2d9cff", "#7b5cff", "#ff77c8", "#000000"];
-const TOOL_START = { tool: "brush", color: PALETTE[0], brushN: 4, eraseN: 16, shape: "ellipse" };
+// 3 sizes on the bar (47A); the exact slider (1..30) stays under "⋯ more". The eraser starts thick.
+const SIZES = { brush: [2, 4, 10], erase: [8, 16, 30] };
+const TOOL_START = { tool: "brush", color: PALETTE[0], brushN: 4, eraseN: 30, shape: "ellipse" };
 const st = { ...TOOL_START };
-// Quick colours beside the tools button: black, red, blue, green (owner answer 29A).
+// Quick colours: black, red, blue, green (owner answer 29A) + the current colour, which opens all colours.
 const QUICK = [["#1f2140", "שחור"], ["#ff5a5f", "אדום"], ["#2d9cff", "כחול"], ["#22b573", "ירוק"]];
 for (const [c, name] of QUICK) {
   const b = Object.assign(document.createElement("button"), { className: "qc", title: name });
   b.dataset.c = c; b.style.background = c;
   $("quick").append(b);
 }
+$("quick").append(Object.assign(document.createElement("button"), { className: "qc", id: "curColor", title: "כל הצבעים" }));
 $("quick").onclick = (e) => {
+  if (e.target.closest("#curColor")) { togglePop(); return; }
   const b = e.target.closest("[data-c]");
   if (!b || b.disabled) return;
   const ok = twistTools(twist);                     // "shapes only" has no brush: keep its tool, change the colour only
@@ -352,6 +395,7 @@ $("quick").onclick = (e) => {
 function resetTools() { toolBefore = null; Object.assign(st, TOOL_START); closePops(); refresh(); }
 const widthOf = (n) => n * 0.0015;                 // slider 1..30 → 0.15%..4.5% of the picture width
 const isEraser = () => st.tool === "erase";
+const sizeKey = () => (isEraser() ? "eraseN" : "brushN");
 
 PALETTE.forEach((c) => {
   const b = document.createElement("button");
@@ -367,39 +411,70 @@ $("customColor").oninput = (e) => setColor(e.target.value);
 
 function setColor(c) { st.color = c; refresh(); }
 function setTool(t) { st.tool = t; refresh(); }
-$("toolGrid").onclick = (e) => { const b = e.target.closest("[data-tool]"); if (b) setTool(b.dataset.tool); };
-$("shapes").onclick = (e) => { const b = e.target.closest("[data-shape]"); if (b) { st.shape = b.dataset.shape; refresh(); } };
-$("width").oninput = (e) => { st[isEraser() ? "eraseN" : "brushN"] = Number(e.target.value); refresh(); };
+const allowedTool = (t) => { const ok = twistTools(twist); return !ok || ok.includes(t); };
+$("toolGrid").onclick = (e) => { const b = e.target.closest("[data-tool]"); if (b && !b.disabled) setTool(b.dataset.tool); };
+$("barShapes").onclick = (e) => { const b = e.target.closest("[data-bshape]"); if (b && !b.disabled) { st.shape = b.dataset.bshape; setTool("shape"); } };
+$("moreTools").onclick = (e) => {
+  const b = e.target.closest("[data-tool],[data-mshape]");
+  if (!b || b.disabled) return;
+  if (b.dataset.mshape) { st.shape = b.dataset.mshape; setTool("shape"); } else setTool(b.dataset.tool);
+  closePops();
+};
+$("sizes").onclick = (e) => {
+  const b = e.target.closest("[data-size]");
+  if (!b || b.disabled) return;
+  if (st.tool !== "brush" && st.tool !== "erase" && st.tool !== "shape" && allowedTool("brush")) st.tool = "brush";
+  st[sizeKey()] = SIZES[isEraser() ? "erase" : "brush"][Number(b.dataset.size)];
+  refresh();
+};
+$("width").oninput = (e) => { st[sizeKey()] = Number(e.target.value); refresh(); };
 $("bgBtn").onclick = () => { emit({ type: "bg", id: newId(), c: st.color }); closePops(); };
 
 function refresh() {
   for (const b of $("toolGrid").children) b.classList.toggle("on", b.dataset.tool === st.tool);
-  for (const b of $("shapes").children) b.classList.toggle("on", b.dataset.shape === st.shape);
+  for (const b of $("barShapes").children) b.classList.toggle("on", st.tool === "shape" && b.dataset.bshape === st.shape);
+  for (const b of $("moreTools").children) b.classList.toggle("on", b.dataset.mshape ? st.tool === "shape" && b.dataset.mshape === st.shape : b.dataset.tool === st.tool);
   for (const b of $("colors").querySelectorAll("button")) b.classList.toggle("on", b.dataset.c === st.color);
-  for (const b of $("quick").children) b.classList.toggle("on", b.dataset.c === st.color && st.tool !== "erase" && st.tool !== "strokeErase");
+  const painting = st.tool !== "erase" && st.tool !== "strokeErase";
+  for (const b of $("quick").querySelectorAll("[data-c]")) b.classList.toggle("on", b.dataset.c === st.color && painting);
+  $("curColor").style.background = st.color;
   custom.classList.toggle("on", !PALETTE.includes(st.color));
-  $("shapeRow").hidden = st.tool !== "shape";
   const usesWidth = st.tool === "brush" || st.tool === "erase" || st.tool === "shape";
-  $("width").disabled = !usesWidth;
-  const n = isEraser() ? st.eraseN : st.brushN;
+  $("width").disabled = !usesWidth || twist === "rainbow" || (twist === "pixel" && !isEraser());
+  const n = st[sizeKey()];
   $("width").value = n;
-  $("widthLabel").textContent = isEraser() ? "גודל המחק" : "עובי";
+  $("widthLabel").textContent = isEraser() ? "גודל המחק (מדויק)" : "עובי מדויק";
+  const sizes = SIZES[isEraser() ? "erase" : "brush"];
+  [...$("sizes").children].forEach((b, i) => {
+    b.classList.toggle("on", usesWidth && n === sizes[i]);
+    b.disabled = !usesWidth || twist === "rainbow" || (twist === "pixel" && !isEraser());   // these twists set the line width
+    const d = Math.max(6, Math.min(34, sizes[i] * (isEraser() ? 1.1 : 2.6)));
+    Object.assign(b.querySelector("i").style, { width: d + "px", height: d + "px",
+      background: isEraser() ? "#c9cbe0" : st.color, outline: st.color.toLowerCase() === "#ffffff" && !isEraser() ? "1px solid #999" : "none" });
+  });
   const px = Math.max(3, Math.min(44, widthOf(n) * pad.getBoundingClientRect().width));
   Object.assign($("widthDot").style, { width: px + "px", height: px + "px", background: isEraser() ? "#ccc" : st.color,
     outline: st.color.toLowerCase() === "#ffffff" && !isEraser() ? "1px solid #999" : "none" });
-  $("toolIcon").innerHTML = toolIcon(st.tool, st.color, 40);
-  for (const b of $("toolGrid").children) b.querySelector("i").innerHTML = toolIcon(b.dataset.tool, st.color, 28);
-  $("toolColor").style.background = st.color;
+  for (const b of document.querySelectorAll("#toolGrid [data-tool], #moreTools [data-tool]")) b.querySelector("i").innerHTML = toolIcon(b.dataset.tool, st.color, 30);
 }
 refresh();
 
 function closePops() { $("toolsPop").hidden = true; $("setPop").hidden = true; }
-$("toolsBtn").onclick = () => { const open = $("toolsPop").hidden; closePops(); $("toolsPop").hidden = !open; refresh(); };
+function togglePop() {
+  const open = $("toolsPop").hidden;
+  closePops();
+  if (!open || $("moreBtn").disabled) return;
+  const r = $("moreBtn").getBoundingClientRect();
+  $("toolsPop").style.left = Math.max(8, r.left) + "px";
+  $("toolsPop").hidden = false;
+  refresh();
+}
+$("moreBtn").onclick = togglePop;
 $("setBtn").onclick = () => { const open = $("setPop").hidden; closePops(); $("setPop").hidden = !open; };
 // Tap outside a pop-up closes it (and that tap does not draw).
 let swallow = false;
 document.addEventListener("pointerdown", (e) => {
-  const inside = e.target.closest(".pop, #toolsBtn, #setBtn");
+  const inside = e.target.closest(".pop, #moreBtn, #curColor, #setBtn");
   if (!inside && (!$("toolsPop").hidden || !$("setPop").hidden)) { closePops(); swallow = e.target === pad; }
 }, true);
 
@@ -431,12 +506,13 @@ function setTwist(id, info = null) {
   clearInterval(twTimer); twTimer = 0;
   $("drawScreen").className = twist ? "tw-" + twist : "";
   const allowed = twistTools(twist);
-  for (const b of $("toolGrid").children) b.disabled = !!allowed && !allowed.includes(b.dataset.tool);
-  for (const b of $("shapes").children) b.disabled = twist === "shapesOnly" && b.dataset.shape === "line";
+  for (const b of document.querySelectorAll("#toolGrid [data-tool], #moreTools [data-tool]")) b.disabled = !!allowed && !allowed.includes(b.dataset.tool);
+  for (const b of $("moreTools").querySelectorAll("[data-mshape]")) b.disabled = (!!allowed && !allowed.includes("shape")) || (twist === "shapesOnly" && b.dataset.mshape === "line");
   if (allowed && !allowed.includes(st.tool)) st.tool = allowed[0];
   if (twist === "shapesOnly" && st.shape === "line") st.shape = "ellipse";
-  $("toolsBtn").disabled = twist === "rainbow";
+  $("moreBtn").disabled = twist === "rainbow";
   for (const b of $("quick").children) b.disabled = twist === "rainbow";
+  planWipe();
   $("bgBtn").disabled = noUndo(twist);             // a background change could not be taken back
   board.setFx(boardFx(twist));
   $("twFrame").hidden = twist !== "shrink";
@@ -448,6 +524,21 @@ function setTwist(id, info = null) {
   $("clear").disabled = noUndo(twist);
   refresh();
 }
+// Wiper (round 8): the tablet decides when the blade comes (every 6–8 s) and sends it with the drawing, so the TV,
+// the replay and the gallery all show the same smear. The pause screen stops it.
+let wipeT = 0, wipeHeld = false;
+function planWipe() {
+  clearTimeout(wipeT); wipeT = 0;
+  if (twist !== "wiper" || wipeHeld) return;
+  const fire = () => {
+    if (twist !== "wiper" || wipeHeld) return;
+    if (gesture) { wipeT = setTimeout(fire, 300); return; }   // mid-stroke: wait for the finger, so the TV, replay and gallery smear the same picture
+    emit({ type: "del", id: newId(), target: WIPE, t: relay.now() }, false);   // not on the undo list; t: the TV plays the swish only for a sweep happening now
+    planWipe();
+  };
+  wipeT = setTimeout(fire, nextWipeDelay());
+}
+function pauseTwist(on) { board.pauseFx(on); wipeHeld = on; planWipe(); }
 const frameNow = () => shrinkFrame(twInfo ? shrinkProgress(twInfo.state(), relay.now()) : 0);
 function drawFrame() {
   const [x0, y0, x1, y1] = frameNow();
@@ -719,8 +810,10 @@ try {
   bank = (await res.json()).words;
 } catch (e) { console.warn("word list failed", e); toast("רשימת המילים לא נטענה – רעננו את הדף"); }
 play = initPlay({
-  relay, bank, toast, showScreen, openCanvas, forgetCanvases, setTwist, resetTools, pauseTwist: (on) => board.pauseFx(on), stopGesture: () => cancelGesture(),
+  relay, bank, toast, showScreen, openCanvas, forgetCanvases, setTwist, resetTools, pauseTwist, stopGesture: () => cancelGesture(),
   hasTv: () => !window.__dpNoTv && (relay.mode === "local" || !!(castCtl && castCtl.isCasting())),   // __dpNoTv: tests
+  drawn: (id) => (store.get(id) || []).some((m) => m.type === "start" || m.type === "shape" || m.type === "fill"),
+  openGallery: (rid) => showGallery(rid),
   getSetup: () => setupScreen.setup, updateSetup: (s) => setupScreen.update(s),
 });
 play.idle("setup");
@@ -744,7 +837,7 @@ checkUpdate();
 setInterval(checkUpdate, 5 * 60000);
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkUpdate());
 
-window.__dp = { relay, sessionId, board, st, setTool, setColor, showScreen, setupScreen, play, openCanvas, setTwist, get cv() { return cv; }, get twist() { return twist; } };   // for tests
+window.__dp = { relay, sessionId, board, st, setTool, setColor, showScreen, setupScreen, play, openCanvas, setTwist, store, get cv() { return cv; }, get twist() { return twist; } };   // for tests
 </script>
 </body>
 </html>

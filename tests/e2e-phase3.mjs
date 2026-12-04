@@ -25,11 +25,11 @@ const tab = await ctx.newPage();
 watchErrors(tab, "tablet");
 
 const setup = {
-  v: 1,
+  v: 2,
   players: [{ id: "pa", name: "אבא", age: "adult" }, { id: "pb", name: "נועה", age: "k" }],
   teams: [{ id: "t1", name: "האדומים", color: "#ff5a5f", players: ["pa"] }, { id: "t2", name: "הכחולים", color: "#2d9cff", players: ["pb"] }],
   mode: "multi", wordsPerTurn: 3, cycles: 1,
-  settings: { timerOn: true, timer: { adult: 60, k: 10 }, showCategory: true, hotCold: true, tvDark: false },
+  settings: { golden: false, timerOn: true, timer: { adult: 60, k: 10 }, showCategory: true, hotCold: true, tvDark: false },
   usedWords: [],
 };
 await tab.goto(BASE + "?local");
@@ -86,7 +86,7 @@ const t0 = plain(await tab.textContent("#gTimer"));
 ok("3 words → 3 × 60 s on the clock", /^(3:00|2:5\d)$/.test(t0), t0);
 ok("word is large (≥ 40px)", (await tab.$eval("#gWord", (e) => parseFloat(getComputedStyle(e).fontSize))) >= 40);
 ok("test options ⚙️ hidden during a game", !(await tab.isVisible("#setBtn")));
-ok("undo says 'צעד אחורה'", (await tab.textContent("#undo")).includes("צעד אחורה"));
+ok("undo says 'אחורה'", (await tab.textContent("#undo")).includes("אחורה"));
 ok("TV shows the drawer and team", (await tv.textContent("#hTeam")).includes("אבא") && (await tv.textContent("#hTeam")).includes("האדומים"));
 ok("TV shows the timer", await tv.isVisible("#hClock"));
 ok("TV shows the category hint (setting on)", (await tv.isVisible("#hCat")) && (await tv.textContent("#hCat")).includes("קטגוריה"));

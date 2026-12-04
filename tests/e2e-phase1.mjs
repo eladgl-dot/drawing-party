@@ -132,7 +132,7 @@ await tv.waitForTimeout(200);
 ok("undo brings the picture back", (await count(tv)) === before - 1 && await samePicture());
 
 // 8. tools pop-up opens, closes on an outside tap, and that tap does not draw
-await tab.click("#toolsBtn");
+await tab.click("#moreBtn");
 ok("tools pop-up opens", await tab.isVisible("#toolsPop"));
 await tab.screenshot({ path: `${OUT}/phase1-tablet-tools.png` });
 const n0 = await count(tab);

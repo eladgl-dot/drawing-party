@@ -62,7 +62,7 @@
   .next{margin-top:auto;font-size:5.5vh;color:var(--ink);font-weight:700;line-height:1.2}
   .next b{font-size:9vh;display:block;line-height:1.1}
   .replay{background:#fff;position:relative;border-inline-end:3px solid var(--line);display:flex;align-items:center;justify-content:center}
-  #replayCv{width:100%;aspect-ratio:16/9;display:block}
+  #replayCv,#showCv{width:100%;aspect-ratio:16/9;display:block}
   .replay .ff{position:absolute;top:2vh;left:1.5vw;background:#ff5a5f;color:#fff;border-radius:1.4vh;padding:.6vh 1.2vw;font-size:3.6vh;font-weight:800;
     animation:ffblink .5s steps(2) infinite}
   @keyframes ffblink{50%{opacity:.55}}
@@ -97,6 +97,35 @@
   #winBars .bar{display:contents}
   #winBars .bar>span{margin:1vh 0}
   #winBars .bar .fill{margin:1vh 0}
+  /* ---------- round 8 ---------- */
+  /* between turns: the drawing bigger and on the right, scores on the left (owner, mockup point 4) */
+  .split{grid-template-columns:1.75fr 1fr}
+  .split .replay{order:-1}
+  .split .info{padding:4vh 2.4vw}
+  .split h2{font-size:5.6vh}
+  /* QR in the side panel, never over the drawing */
+  .qrbox{align-self:center;background:#fff;color:#1f2140;border-radius:1.6vh;padding:1vh 1vh .8vh;text-align:center;font-size:2.4vh;font-weight:700;
+    box-shadow:0 .6vh 2vh #0004;line-height:1.2;margin-top:auto}
+  .qrbox canvas{display:block;width:19vh;height:19vh;margin:0 auto .5vh}
+  .split .next{margin-top:2vh}
+  /* golden word: gold backdrop at the turn start, ⭐ ×2 during the turn */
+  #scrCount.golden{background:radial-gradient(circle at 50% 45%,#fff3b0,#f5c518 45%,#b8860b 100%);color:#4a3200;overflow:hidden}
+  #scrCount.golden::before{content:"";position:absolute;inset:-60%;background:repeating-conic-gradient(#fff4 0 8deg,#fff0 8deg 20deg);animation:rays 12s linear infinite}
+  #scrCount.golden>*{position:relative}
+  @keyframes rays{to{transform:rotate(360deg)}}
+  #countGold{font-size:10vh;font-weight:900;line-height:1.05;text-shadow:0 .6vh 0 #fff8}
+  #countGold small{display:block;font-size:5vh;font-weight:700}
+  .chip.gold{background:#f5c518;border-color:#d9a400;color:#4a3200}
+  .logo{margin-inline-end:.4em}
+  /* end of game: slideshow of this game's drawings (owner 37A) */
+  #scrShow{position:absolute;inset:0;z-index:10;background:var(--bg);display:grid;grid-template-columns:1.75fr 1fr}
+  #scrShow .replay{order:-1}
+  #scrShow .info{padding:5vh 2.4vw;display:flex;flex-direction:column;gap:2vh;justify-content:center;text-align:center}
+  #sTitle{font-size:4.4vh;color:var(--muted);font-weight:700}
+  #sWord{font-size:9vh;font-weight:800;line-height:1.1}
+  #sWho{font-size:4.4vh;font-weight:700}
+  #sOk{font-size:4.4vh;font-weight:700}
+  #sCount{font-size:3.4vh;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -105,6 +134,7 @@
   <div class="team" id="hTeam"></div>
   <div class="chip" id="hDone" hidden></div>
   <div class="chip tw" id="hTw" hidden></div>
+  <div class="chip gold" id="hGold" hidden>⭐ ⁦×2⁩</div>
   <div class="sp"></div>
   <div class="clock" id="hClock" hidden></div>
 </div>
@@ -113,18 +143,24 @@
 
 <div class="scr" id="wait"><b class="big">🎨 מסיבת ציורים</b><span id="waitText">מתחבר…</span></div>
 <div class="scr" id="scrPass" hidden><span id="passTop">התור של</span><b class="fit" id="passWho"></b><span id="passSub"></span></div>
-<div class="scr" id="scrCount" hidden><b class="fit" id="countWho"></b><b id="countNum">3</b><div class="twbig" id="countTw" hidden></div></div>
+<div class="scr" id="scrCount" hidden><div id="countGold" hidden>⭐ מילת זהב! <small>ניקוד כפול</small></div><b class="fit" id="countWho"></b><b id="countNum">3</b><div class="twbig" id="countTw" hidden></div></div>
 <div id="tvFrame" hidden></div>
 <div class="scr" id="scrPause" hidden><b class="big">⏸ הפסקה</b><span id="pauseScores"></span></div>
 <div class="split" id="scrBetween" hidden>
   <div class="info">
     <h2 id="bTitle"></h2><div class="res" id="bWho"></div>
     <div id="bBars"></div>
+    <div class="qrbox" id="bQr" hidden></div>
     <div class="next" id="bNext"></div>
   </div>
   <div class="replay"><canvas id="replayCv"></canvas><div class="lbl" id="bLbl"></div>
     <div class="ff" id="bFF">⏩ <span id="bSpeed"></span></div><div class="prog"><i id="bProg"></i></div>
     <div class="reveal" id="bReveal" hidden></div><div class="thumbs" id="bThumbs"></div></div>
+</div>
+<div id="scrShow" hidden>
+  <div class="info"><div id="sTitle">🖼️ הציורים של המשחק</div><div id="sWord"></div><div id="sWho"></div><div id="sOk"></div><div id="sCount"></div>
+    <div class="qrbox" id="sQr" hidden></div></div>
+  <div class="replay"><canvas id="showCv"></canvas><div class="ff" id="sFF">⏩ הילוך מהיר</div><div class="prog"><i id="sProg"></i></div></div>
 </div>
 <div class="scr" id="scrWin" hidden><div class="trophy">🏆</div><h2 class="fit" id="winWho"></h2><div id="winBars"></div></div>
 
@@ -151,6 +187,9 @@ import { cheersFor } from "./js/game.js";
 import { TWISTS } from "./js/setup.js";
 import { boardFx, shrinkFrame, shrinkProgress } from "./js/twists.js";
 import { confetti, burst, createSounds } from "./js/fx.js";
+import { WIPE } from "./js/ops.js";
+import { clipUrl } from "./js/gallery.js";
+import { qrCanvas } from "./js/qr.js";
 
 const $ = (id) => document.getElementById(id);
 const sid = new URLSearchParams(location.search).get("s");
@@ -272,12 +311,13 @@ const sfx = createSounds(() => !S || S.sounds !== false);
 sfx.unlock();                                       // TVs usually allow sound without a tap; the pill shows if not
 setInterval(() => { $("snd").textContent = "קול: " + ({ running: "✔", suspended: "חסום", none: "–" }[sfx.state] || sfx.state); }, 2000);
 let fxFirst = true, stopConfetti = () => {};          // first state after a (re)load: remember, don't replay effects
-let fxTurn = "", fxDone = 0, fxBetween = "", fxWin = "", fxSec = -1, fxCount = -1;
+let fxTurn = "", fxDone = 0, fxBetween = "", fxWin = "", fxSec = -1, fxCount = -1, fxGold = 0;
 const lags = [];
 
 // Lag: time from the tablet sending a chunk to it being drawn here (server-synced clocks).
 function onOp(msg) {
   try { renderer.apply(msg); } catch (e) { console.warn("bad message skipped", msg, e); return; }
+  if (msg.type === "del" && msg.target === WIPE && msg.t && relay.now() - msg.t < 3000) sfx.play("swish");   // Wiper: only a sweep happening now
   if (msg.type === "pts" && msg.t && msg.t >= watchedAt) {     // only strokes drawn since we opened this canvas
     const lag = relay.now() - msg.t;
     if (lag >= 0 && lag < 10000) {     // skip old chunks replayed on connect
@@ -313,13 +353,26 @@ function fitText(el, maxVh) {
   const room = innerWidth * 0.94;
   for (let i = 0; i < 8 && el.scrollWidth > room; i++) { size *= Math.min(0.97, room / el.scrollWidth); el.style.fontSize = Math.floor(size) + "px"; }
 }
-const SCREENS = ["wait", "scrPass", "scrCount", "scrPause", "scrBetween", "scrWin"];
+const SCREENS = ["wait", "scrPass", "scrCount", "scrPause", "scrBetween", "scrWin", "scrShow"];
 function only(id) { for (const x of SCREENS) $(x).hidden = x !== id; }
-const scoreChips = (list) => list.map((x) => `<div class="s"><i style="background:${x.color}"></i>${esc(x.name)} ${iso(x.score)}</div>`).join("");
+const logo = (x) => (x && x.logo ? `<span class="logo">${esc(x.logo)}</span>` : "");
+const scoreChips = (list) => list.map((x) => `<div class="s"><i style="background:${x.color}"></i>${logo(x)}${esc(x.name)} ${iso(x.score)}</div>`).join("");
 const bars = (list) => {
   const max = Math.max(1, ...list.map((x) => x.score));
-  return list.map((x) => `<div class="bar"><span><bdi>${esc(x.name)}</bdi></span><div class="fill" style="width:${Math.max(8, x.score / max * 100)}%;background:${x.color}">${iso(x.score)}</div></div>`).join("");
+  return list.map((x) => `<div class="bar"><span>${logo(x)}<bdi>${esc(x.name)}</bdi></span><div class="fill" style="width:${Math.max(8, x.score / max * 100)}%;background:${x.color}">${iso(x.score)}</div></div>`).join("");
 };
+// QR code to the phone page that makes the drawing's fast-forward video (round 8, idea 8)
+const siteBase = new URL("./", location.href).href;
+function showQr(el, e) {
+  if (!e || !e.cv) { el.hidden = true; return; }
+  const url = clipUrl(siteBase, sid, e);
+  if (el.dataset.url === url) { el.hidden = false; return; }
+  el.dataset.url = url;
+  el.innerHTML = "";
+  try { el.append(qrCanvas(url, 320)); } catch (err) { console.warn("qr", err); el.hidden = true; return; }
+  el.append(Object.assign(document.createElement("div"), { textContent: "📲 סרטון של הציור" }));
+  el.hidden = false;
+}
 
 // "How to play" demo turn: the tablet sends {scr:"howto", at}; the TV plays it from that moment.
 let howtoStop = null, howtoAt = 0;
@@ -353,6 +406,7 @@ relay.onState((st) => {
   $("hCat").hidden = true;
   $("dbg").hidden = !(st.debug || st.scr === "setup" || st.scr === "free");   // test info: waiting screens, or always in debug mode
   if (st.scr !== "between") stopReplay();
+  if (st.scr !== "win") stopShow();
   showHowto(st);
   if (st.scr === "howto") { only(null); $("dbg").hidden = true; }
   else if (st.scr === "setup") { only("wait"); $("waitText").textContent = "מכינים את המשחק בטאבלט…"; }
@@ -364,6 +418,9 @@ relay.onState((st) => {
     fitText($("passWho"), 34);
   } else if (st.scr === "count") {
     $("countWho").textContent = fsi(st.player) + ", מתכוננים…";
+    $("scrCount").classList.toggle("golden", !!st.gold);
+    $("countGold").hidden = !st.gold;
+    if (st.gold && fxGold !== st.goAt) { fxGold = st.goAt; sfx.play("golden"); }
     only("scrCount");
     fitText($("countWho"), 13);
     const tw = TWISTS.find((t) => t.id === st.tw);
@@ -371,7 +428,8 @@ relay.onState((st) => {
     $("countTw").innerHTML = tw ? `<b>🤪 ${tw.icon} ${esc(tw.label)}</b><span>${esc(tw.desc)}</span>` : "";
     countTick();
   } else if (live) {
-    $("hTeam").innerHTML = `🎨 התור של <bdi>${esc(st.player)}</bdi> <small>· <bdi>${esc(st.team.name)}</bdi></small>`;
+    $("hTeam").innerHTML = `🎨 התור של <bdi>${esc(st.player)}</bdi> <small>· ${logo(st.team)}<bdi>${esc(st.team.name)}</bdi></small>`;
+    $("hGold").hidden = !st.gold;
     $("hDone").hidden = !(st.wn > 1);
     $("hDone").textContent = `✔ ${iso(st.done + " / " + st.wn)}`;
     const twd = TWISTS.find((t) => t.id === st.tw);
@@ -411,9 +469,10 @@ relay.onState((st) => {
       names.length > 1 ? "תיקו! " + names.map(fsi).join(" ו") : fsi(names[0]) + " ניצחו!";
     $("winWho").style.color = names.length > 1 || solo ? "" : st.winners[0].color;
     $("winBars").innerHTML = bars(st.scores);
-    only("scrWin");
+    if (!showOn) only("scrWin");
     fitText($("winWho"), 17);
     if (fxWin !== st.rid) { fxWin = st.rid; stopConfetti = confetti(document.body, 9000); sfx.play("fanfare"); }
+    planShow(st);
   }
   clockTick();
 });
@@ -478,71 +537,122 @@ setInterval(clockTick, 200);
 // Owner answers 4A/5A/6/7A: each drawing replays in about 5 s (fast-forward look), its word pops up
 // when it ends, then the next drawing; all the turn's drawings loop until the next screen.
 const REPLAY_MS = 5000, REVEAL_MS = 1800, EMPTY_MS = 1200;
-let replayBoard = null, replaySubs = [], replayRaf = 0, replayKey = "", replayWait = 0;
-function stopReplay() {
-  replaySubs.forEach((f) => f()); replaySubs = [];
-  cancelAnimationFrame(replayRaf); replayRaf = 0; replayKey = "";
-  clearTimeout(replayWait); replayWait = 0;
+/** Replays each item's drawing in turn, fast, looping. Hooks: begin(i), progress(0..1), reveal(i, empty). Returns stop(). */
+function replayLoop(board, items, { begin = () => {}, progress = () => {}, reveal = () => {} }) {
+  const n = items.length, ops = items.map(() => []);
+  const subs = items.map((w, i) => relay.watchCanvas(w.cv, (m) => ops[i].push(m)));
+  let cur = -1, steps = [], applied = 0, t0 = 0, revealed = false, seen = 0, raf = 0, wait = 0, alive = true;
+  const start = (i) => {
+    cur = i; t0 = performance.now(); applied = 0; revealed = false;
+    steps = replaySteps(ops[i]); seen = ops[i].length;
+    board.load([]);
+    begin(i);
+  };
+  const frame = () => {
+    if (!alive) return;
+    if (ops[cur].length !== seen && !revealed) { steps = replaySteps(ops[cur]); seen = ops[cur].length; }   // late ops (Firebase)
+    const t = performance.now() - t0, len = steps.length ? REPLAY_MS : EMPTY_MS;
+    if (t < len) {
+      const due = stepsDue(steps.length, t, REPLAY_MS);
+      for (; applied < due; applied++) { try { board.apply(steps[applied]); } catch {} }
+      progress(Math.min(1, t / len));
+    } else if (!revealed) {
+      for (; applied < steps.length; applied++) { try { board.apply(steps[applied]); } catch {} }
+      revealed = true;
+      progress(1);
+      reveal(cur, !steps.length);
+    } else if (t >= len + REVEAL_MS) start((cur + 1) % n);
+    raf = requestAnimationFrame(frame);
+  };
+  const t1 = performance.now();                    // start when item 1's drawing has arrived (or after 1.5 s)
+  const waitFirst = () => {
+    if (!alive) return;
+    if (ops[0].length || performance.now() - t1 > 1500) { wait = setTimeout(() => { if (alive) { start(0); frame(); } }, 250); return; }
+    wait = setTimeout(waitFirst, 100);
+  };
+  wait = setTimeout(waitFirst, 100);
+  return () => { alive = false; subs.forEach((f) => f()); cancelAnimationFrame(raf); clearTimeout(wait); };
 }
+
+let replayBoard = null, replayStop = () => {}, replayKey = "";
+function stopReplay() { replayStop(); replayStop = () => {}; replayKey = ""; }
 function showBetween(st) {
-  const r = st.result, n = r.words.length;
-  $("bTitle").textContent = n > 1 ? `✔ ${iso(r.points)} מתוך ${iso(n)} נוחשו!` : r.points ? "✔ ניחשו!" : "✖ לא ניחשו הפעם";
-  $("bWho").textContent = `${fsi(st.player)} · ${fsi(st.team.name)}`;
+  const r = st.result, n = r.words.length, hits = r.hits ?? r.points;
+  $("bTitle").textContent = n > 1 ? `✔ ${iso(hits)} מתוך ${iso(n)} נוחשו!` + (r.points > hits ? ` (${iso("+" + r.points)})` : "")
+    : r.points ? `✔ ניחשו!${r.points > 1 ? " ⭐ " + iso("+" + r.points) : ""}` : "✖ לא ניחשו הפעם";
+  $("bWho").innerHTML = `<bdi>${esc(st.player)}</bdi> · ${logo(st.team)}<bdi>${esc(st.team.name)}</bdi>`;
   $("bBars").innerHTML = bars(st.scores);
-  $("bNext").innerHTML = st.next ? `התור הבא: <bdi>${esc(st.next.team.name)}</bdi><b style="color:${esc(st.next.team.color)}"><bdi>${esc(st.next.player)}</bdi></b>` : "זה היה התור האחרון!";
-  $("bLbl").textContent = "▶ הציור של " + st.player;
+  $("bNext").innerHTML = st.next ? `התור הבא: ${logo(st.next.team)}<bdi>${esc(st.next.team.name)}</bdi><b style="color:${esc(st.next.team.color)}"><bdi>${esc(st.next.player)}</bdi></b>` : "זה היה התור האחרון!";
+  $("bLbl").textContent = "▶ הציור של " + fsi(st.player);
   only("scrBetween");
   const key = r.words.map((w) => w.cv).join(",");
   if (key === replayKey) return;
   stopReplay();
   replayKey = key;
-  if (!replayBoard) replayBoard = createBoard($("replayCv"));
+  if (!replayBoard) replayBoard = createBoard($("replayCv"), { wipeMs: 300 });
   replayBoard.resize();
-  const ops = r.words.map(() => []);
-  r.words.forEach((w, i) => replaySubs.push(relay.watchCanvas(w.cv, (m) => ops[i].push(m))));
-  let cur = -1, steps = [], applied = 0, t0 = 0, revealed = false, seen = 0;
   const thumbs = (i) => {
     $("bThumbs").innerHTML = n < 2 ? "" : r.words.map((w, j) =>
-      `<span class="${j === i ? "on" : ""} ${w.ok ? "" : "miss"}">${esc(w.w)}${w.ok ? " ✔" : ""}</span>`).join("");
-  };
-  const begin = (i) => {
-    cur = i; t0 = performance.now(); applied = 0; revealed = false;
-    steps = replaySteps(ops[i]); seen = ops[i].length;
-    replayBoard.load([]);
-    $("bReveal").hidden = true;
-    $("bFF").classList.remove("done");
-    $("bSpeed").textContent = "הילוך מהיר";
-    thumbs(i);
-  };
-  const frame = () => {
-    if (ops[cur].length !== seen && !revealed) { steps = replaySteps(ops[cur]); seen = ops[cur].length; }   // late ops (Firebase)
-    const t = performance.now() - t0, len = steps.length ? REPLAY_MS : EMPTY_MS;
-    if (t < len) {
-      const due = stepsDue(steps.length, t, REPLAY_MS);
-      for (; applied < due; applied++) { try { replayBoard.apply(steps[applied]); } catch {} }
-      $("bProg").style.width = Math.min(100, (t / len) * 100) + "%";
-    } else if (!revealed) {
-      for (; applied < steps.length; applied++) { try { replayBoard.apply(steps[applied]); } catch {} }
-      revealed = true;
-      $("bProg").style.width = "100%";
-      $("bFF").classList.add("done");
-      const w = r.words[cur];
-      $("bReveal").className = "reveal" + (w.ok ? "" : " miss");
-      $("bReveal").textContent = steps.length ? `${w.w} ${w.ok ? "✔" : "✖"}` : `${w.w} – לא צויר`;
-      $("bReveal").hidden = false;
-    } else if (t >= len + REVEAL_MS) begin((cur + 1) % n);
-    replayRaf = requestAnimationFrame(frame);
+      `<span class="${j === i ? "on" : ""} ${w.ok ? "" : "miss"}">${w.gold ? "⭐" : ""}${esc(w.w)}${w.ok ? " ✔" : ""}</span>`).join("");
   };
   thumbs(0);
-  const t1 = performance.now();                  // start when word 1's drawing has arrived (or after 1.5 s)
-  const wait = () => {
-    if (replayKey !== key) return;
-    if (ops[0].length || performance.now() - t1 > 1500) { setTimeout(() => { if (replayKey === key) { begin(0); frame(); } }, 250); return; }
-    replayWait = setTimeout(wait, 100);
-  };
-  replayWait = setTimeout(wait, 100);
+  $("bQr").hidden = true;
+  replayStop = replayLoop(replayBoard, r.words, {
+    begin(i) {
+      $("bReveal").hidden = true;
+      $("bFF").classList.remove("done");
+      $("bSpeed").textContent = "הילוך מהיר";
+      thumbs(i);
+      showQr($("bQr"), { cv: r.words[i].cv, w: r.words[i].w, player: st.player });
+    },
+    progress(p) { $("bProg").style.width = p * 100 + "%"; },
+    reveal(i, empty) {
+      const w = r.words[i];
+      $("bFF").classList.add("done");
+      $("bReveal").className = "reveal" + (w.ok ? "" : " miss");
+      $("bReveal").textContent = empty ? `${fsi(w.w)} – לא צויר` : `${w.gold ? "⭐ " : ""}${fsi(w.w)} ${w.ok ? "✔" : "✖"}`;
+      $("bReveal").hidden = false;
+    },
+  });
 }
-addEventListener("resize", () => replayBoard && replayBoard.resize());
+
+// ---------- end of game: the winner, then a slideshow of every drawing of the game (owner 37A) ----------
+const SHOW_AFTER_MS = 9000;
+let showBoard = null, showStop = () => {}, showKey = "", showTimer = 0, showOn = false;
+function stopShow() { clearTimeout(showTimer); showTimer = 0; showStop(); showStop = () => {}; showKey = ""; showOn = false; }
+function planShow(st) {
+  const items = (st.gallery || []).filter((x) => x && x.cv);
+  if (!items.length || showKey === st.rid) return;
+  stopShow();
+  showKey = st.rid;
+  showTimer = setTimeout(() => {
+    if (!S || S.scr !== "win" || S.rid !== showKey) return;
+    showOn = true;
+    only("scrShow");
+    if (!showBoard) showBoard = createBoard($("showCv"), { wipeMs: 300 });
+    showBoard.resize();
+    showStop = replayLoop(showBoard, items, {
+      begin(i) {
+        const e = items[i];
+        $("sWord").textContent = "❔";
+        $("sWho").innerHTML = `<i style="display:inline-block;width:2.2vh;height:2.2vh;border-radius:50%;background:${esc(e.color)};margin-inline-end:.6vw"></i><bdi>${esc(e.player)}</bdi> · <bdi>${esc(e.team)}</bdi>`;
+        $("sOk").textContent = "";
+        $("sCount").textContent = `${iso(i + 1 + " / " + items.length)}`;
+        $("sFF").classList.remove("done");
+        showQr($("sQr"), e);
+      },
+      progress(p) { $("sProg").style.width = p * 100 + "%"; },
+      reveal(i) {
+        const e = items[i];
+        $("sWord").textContent = (e.gold ? "⭐ " : "") + e.w;
+        $("sOk").textContent = e.ok ? "✔ ניחשו" : "✖ לא ניחשו";
+        $("sOk").style.color = e.ok ? "#22b573" : "#ff5a5f";
+        $("sFF").classList.add("done");
+      },
+    });
+  }, SHOW_AFTER_MS);
+}
+addEventListener("resize", () => { replayBoard && replayBoard.resize(); showBoard && showBoard.resize(); });
 
 // Version: shown in the info pills; a newer deploy reloads the TV page, but only while no game is on.
 $("ver").textContent = "v" + VERSION;
@@ -551,7 +661,7 @@ setInterval(async () => {
   if (v && v !== VERSION && VERSION !== "dev" && (!S || S.scr === "setup")) location.reload();
 }, 5 * 60000);
 
-window.__dp = { relay, lags, board: renderer, sfx, get twist() { return tvTwist; }, get state() { return S; }, get cv() { return curCv; }, get replay() { return replayBoard; } };
+window.__dp = { relay, lags, board: renderer, sfx, get twist() { return tvTwist; }, get state() { return S; }, get cv() { return curCv; }, get replay() { return replayBoard; }, get show() { return showOn; } };
 </script>
 </body>
 </html>

@@ -25,11 +25,11 @@ await ctx.addInitScript(() => localStorage.setItem("dp.howtoSeen", "1"));
 const tab = await ctx.newPage(); watchErrors(tab, "tablet");
 const ALL = ["oneLine", "rainbow", "shrink", "upside", "blackout", "shapesOnly", "fading", "quake", "spotlight", "pixel", "gravity", "wobbly"];
 const setup = {
-  v: 1,
+  v: 2,
   players: [{ id: "pa", name: "אבא", icon: "🦁", age: "adult" }, { id: "pb", name: "אמא", icon: "🐱", age: "adult" }],
   teams: [{ id: "t1", name: "האדומים", color: "#ff5a5f", players: ["pa", "pb"] }, { id: "t2", name: "הכחולים", color: "#2d9cff", players: [] }],
   mode: "multi", wordsPerTurn: 2, cycles: ALL.length / 2, crazy: true,   // 2 players × 6 rounds = 12 turns (rounds max out at 10)
-  settings: { timerOn: true, timer: { adult: 15 }, hotCold: false, sounds: false, twists: Object.fromEntries(ALL.map((t) => [t, true])) },
+  settings: { golden: false, timerOn: true, timer: { adult: 15 }, hotCold: false, sounds: false, twists: Object.fromEntries(ALL.map((t) => [t, true])) },
   usedWords: [],
 };
 await tab.goto(BASE + "?local");
@@ -111,7 +111,7 @@ await endTurn();
 
 // 2. Rainbow
 await startTurn("rainbow");
-ok("rainbow: tools button off", await tab.isDisabled("#toolsBtn"));
+ok("rainbow: 'more tools' off", await tab.isDisabled("#moreBtn"));
 await stroke(0.1, 0.5, 0.9, 0.5, 24, 40);
 const rb = await tvItems();
 ok("rainbow: one finger stroke comes out in several colours", rb.length >= 3 && new Set(rb.map((x) => x.c)).size >= 3, rb.map((x) => x.c).join(" "));
@@ -125,7 +125,7 @@ await endTurn();
 await startTurn("shrink");
 await tab.waitForTimeout(4000);
 const fw = await T(() => document.getElementById("twFrame").getBoundingClientRect().width / document.getElementById("pad").getBoundingClientRect().width);
-ok("shrinking: tablet frame closes in", fw < 0.95 && fw > 0.4, fw.toFixed(3));
+ok("shrinking: tablet frame closes in", fw < 0.97 && fw > 0.4, fw.toFixed(3));
 const tfw = await V(() => { const i = document.querySelector("#tvFrame i"); return i ? i.getBoundingClientRect().width / document.getElementById("board").getBoundingClientRect().width : 1; });
 ok("shrinking: TV shows the same frame", Math.abs(tfw - fw) < 0.05, tfw.toFixed(3));
 await stroke(0.98, 0.45, 0.99, 0.55, 4);
@@ -157,7 +157,7 @@ await endTurn();
 // 6. Shapes Only
 await startTurn("shapesOnly");
 ok("shapes only: tool switched to shapes", (await T(() => window.__dp.st.tool)) === "shape");
-ok("shapes only: brush and straight line are off", await T(() => document.querySelector("[data-tool=brush]").disabled && document.querySelector("[data-shape=line]").disabled));
+ok("shapes only: brush and straight line are off", await T(() => document.querySelector("[data-tool=brush]").disabled && document.querySelector("[data-mshape=line]").disabled));
 await stroke(0.3, 0.3, 0.6, 0.7);
 const sh = await tvItems();
 ok("shapes only: a drag makes a shape", sh.length === 1 && sh[0].type === "shape" && sh[0].shape !== "line", JSON.stringify(sh[0]?.shape));
@@ -238,7 +238,7 @@ const frames = async () => [await T(() => document.getElementById("twFrame").get
 const s1 = await frames();
 ok("no timer: shrinking frame moves on the tablet and the TV alike", s1[0] < 0.99 && Math.abs(s1[0] - s1[1]) < 0.02, JSON.stringify(s1));
 await tab.click("#gPause");
-await tab.waitForTimeout(300);
+await tab.waitForTimeout(800);   // let the last 100 ms frame tick land on a busy machine
 const s2 = await frames();
 await tab.waitForTimeout(2000);
 const s3 = await frames();

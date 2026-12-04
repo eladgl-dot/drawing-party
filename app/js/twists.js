@@ -17,6 +17,10 @@ export function twistTools(tw) {
     fading: ["brush", "shape"], gravity: ["brush", "shape"],        // moving / fading ink: erasers and fill would hit the wrong place
   }[tw] || null;
 }
+// ---------- Wiper (round 8): a blade sweeps right → left every 6–8 s (owner 36A) and smears the ink (smear.js) ----------
+export const WIPE_MS = 900;                       // one sweep across the picture
+export const nextWipeDelay = (rand = Math.random) => 6000 + Math.round(2000 * Math.min(1, Math.max(0, rand())));
+
 /** Twists that turn undo and clear off. */
 export const noUndo = (tw) => tw === "oneLine" || tw === "rainbow";
 

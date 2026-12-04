@@ -71,6 +71,26 @@ const rbItems = await tv.evaluate((n0) => window.__dp.board.model.visible().slic
 ok("rainbow stroke reaches the TV in several colours", rbItems.length >= 3 && new Set(rbItems).size >= 3, rbItems.join(" "));
 ok("rainbow: no refused writes", !(await tab.isVisible("#syncErr")));
 await tab.evaluate(() => window.__dp.setTwist(null));
+
+// Wiper (round 8): the sweep travels as a "del" with target "*wipe" (no rule change) and reaches the TV.
+await tab.evaluate(() => window.__dp.relay.sendOp("free", { type: "del", id: "w" + Date.now().toString(36), target: "*wipe", t: window.__dp.relay.now() }));
+await tv.waitForTimeout(1500);
+const wipes = await tv.evaluate(() => window.__dp.board.model.layers().filter((x) => x.type === "wipe").length);
+ok("wiper: the sweep passes the rules and reaches the TV", wipes === 1 && !(await tab.isVisible("#syncErr")), String(wipes));
+
+// Gallery / phone video (round 8): a fresh reader loads the whole drawing back from Firebase.
+const sid = await tab.evaluate(() => window.__dp.relay.sessionId);
+const phone = await ctx.newPage(); watch(phone, "phone");
+await phone.setViewportSize({ width: 390, height: 844 });
+await phone.goto(`${BASE}clip.html?s=${sid}&c=free&w=${encodeURIComponent("בדיקה")}&p=${encodeURIComponent("ליב")}`);
+await phone.waitForFunction(() => window.__clip && window.__clip.ops.length > 0, null, { timeout: 20000 }).catch(() => {});
+const phoneOps = await phone.evaluate(() => (window.__clip ? window.__clip.ops.length : 0));
+const tvOps = await tv.evaluate(() => window.__dp.board.model.layers().length);
+ok("phone page loads the drawing from Firebase", phoneOps >= tvOps && tvOps > 6, `phone ${phoneOps} ops, TV ${tvOps} layers`);
+await phone.waitForSelector("#save:not([hidden]), .err", { timeout: 20000 }).catch(() => {});
+ok("phone page makes the video", await phone.isVisible("#save"), await phone.textContent("#status"));
+await phone.screenshot({ path: `${OUT}/fb-phone.png` });
+await phone.close();
 await tab.evaluate(() => window.__dp.relay.setState({ scr: "setup", dark: false, t: Date.now() }));
 
 // a bad write must be refused by the rules

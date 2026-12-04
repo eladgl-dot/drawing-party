@@ -118,7 +118,7 @@ async function firebaseRelay({ sessionId, role, firebaseConfig }) {
       (await db.get(ref(`canvas/${cv}`))).forEach((c) => { out.push(c.val()); });
       return out;
     },
-    clearCanvases: () => guard(() => db.remove(ref("canvas"))),
+    clearCanvases: () => db.remove(ref("canvas")),   // rejects on failure: the gallery keeps its list then
     setState: (s) => guard(() => db.set(ref("state"), s)),
     onState(cb) { db.onValue(ref("state"), (s) => { if (s.exists()) cb(s.val()); }); },
     loadState: async () => (await db.get(ref("state"))).val(),
