@@ -19,7 +19,7 @@ const ERR = {
 };
 const START_ERR = { few: "הוסיפו לפחות שחקן אחד או שחקנית אחת" };
 
-export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = () => {}, onGallery = () => {}, onResetAll = () => {} }) {
+export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = () => {}, onIntro = () => {}, onGallery = () => {}, onResetAll = () => {} }) {
   let s = loadSetup(localStorage.getItem(KEY));
   let lastAge = localStorage.getItem("dp.lastAge") || "adult";
 
@@ -33,8 +33,14 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       <button class="hbtn" id="sGallery" title="כל הציורים">🖼️ גלריה</button>
       <button class="hbtn" id="sOpenSettings" title="הגדרות">⚙️</button>
     </header>
-    <main>
-      <section class="card">
+    <main data-tab="players">
+      <nav class="ptabs" id="sTabs">
+        <button data-tab="players" class="on">👥 שחקנים <small id="sTabP"></small></button>
+        <button data-tab="teams">🚩 קבוצות <small id="sTabT"></small></button>
+        <button data-tab="game">🎮 משחק</button>
+        <button class="start" id="sStart2">▶ מתחילים!</button>
+      </nav>
+      <section class="card" data-tab="players">
         <h2>שחקנים <span class="count" id="sPCount"></span></h2>
         <form class="addrow" id="sAdd" autocomplete="off">
           <button type="button" class="ibtn" id="sIcon" title="בחרו חיה (לא חובה)"></button>
@@ -45,7 +51,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
         <div class="err" id="sErr"></div>
         <div class="plist" id="sPlayers"></div>
       </section>
-      <section class="card">
+      <section class="card" data-tab="teams">
         <h2>קבוצות <span class="count">גוררים שם לקבוצה אחרת</span></h2>
         <div class="teams" id="sTeams"></div>
         <div class="trow">
@@ -54,7 +60,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
         </div>
         <button class="btn2 shufrow" id="sShuffle">🎲 ערבוב קבוצות</button>
       </section>
-      <section class="card" id="sGame"></section>
+      <section class="card" id="sGame" data-tab="game"></section>
     </main>`;
   const $ = (id) => root.querySelector("#" + id);
   $("sAge").value = lastAge;
@@ -167,6 +173,20 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
   $("sTeams").addEventListener("pointerup", (e) => endDrag(e, false));
   $("sTeams").addEventListener("pointercancel", (e) => endDrag(e, true));
 
+  // ---------- sideways phone: side tabs, one card at a time (round 13, owner 4A; CSS shows them only on phones) ----------
+  $("sTabs").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "sStart2") {                     // same as the big start button in the game card
+      root.querySelector("#sGame [data-act=start]").click();
+      const err = root.querySelector("#sStartErr").textContent;
+      if (err) toast(err);
+      return;
+    }
+    root.querySelector("main").dataset.tab = b.dataset.tab;
+    $("sTabs").querySelectorAll("[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
+  };
+
   $("sHow").onclick = () => onHowto();
   $("sGallery").onclick = () => onGallery();
 
@@ -261,6 +281,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
         <div class="row">⭐ מילת זהב – ניקוד כפול, פעם אחת לכל קבוצה במשחק ${sw("golden", st.golden !== false)}</div>
         <div class="row">מצב בדיקה (מידע טכני על המסכים) ${sw("debug", st.debug)}</div>
         <button class="btn2 wbtn" data-words>📚 כל המילים במשחק</button>
+        <button class="btn2 wbtn" data-intro>👋 היכרות עם המשחק</button>
         <h3>גרסה</h3>
         <div class="vrow">
           <span class="v" id="sVer">גרסה <b dir="ltr">${esc(VERSION)}</b></span>
@@ -277,6 +298,7 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       const u = e.target.closest("[data-upd]");
       if (u) { update(u.dataset.upd); return; }
       if (e.target.closest("[data-words]")) { openWords(); return; }
+      if (e.target.closest("[data-intro]")) { sheet.remove(); onIntro(); return; }
       const t = e.target.closest("[data-sw],[data-tm],[data-cat],[data-tw],[data-reset]");
       if (!t) return;
       if (t.dataset.sw) st[t.dataset.sw] = t.dataset.sw === "golden" ? st.golden === false : !st[t.dataset.sw];
@@ -388,6 +410,8 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
   function render() {
     const main = root.querySelector("main"), top = main.scrollTop;   // narrow screens scroll the page: stay put
     $("sPCount").textContent = `${s.players.length} / ${MAX_PLAYERS}`;
+    $("sTabP").textContent = s.players.length;
+    $("sTabT").textContent = s.teams.length;
     $("sPlayers").innerHTML = s.players.length
       ? s.players.map((p) => `<div class="prow" data-pid="${p.id}"><button class="pi ${p.icon ? "" : "empty"}" title="החלפת חיה">${p.icon || "🙂"}</button><span class="n" dir="auto">${p.name ? esc(p.name) : '<i class="noname">(בלי שם)</i>'}</span>
           <button class="age" title="שינוי גיל">${ageLabel(p.age)}</button><button class="x" title="הסרה">✕</button></div>`).join("")

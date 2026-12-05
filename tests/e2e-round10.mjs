@@ -21,7 +21,7 @@ const ALL = process.env.TW ? process.env.TW.split(",") : ["oneLine", "rainbow", 
   "wiper", "cloudy", "puzzle", "inkLimit", "construction", "slippery"];
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; localStorage.setItem("dp.howtoSeen", "1"); });
+await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); });
 const tab = await ctx.newPage(); watchErrors(tab, "tablet");
 const setup = { v: 2,
   players: [{ id: "pa", name: "אבא", icon: "🦁", age: "adult" }, { id: "pb", name: "אמא", icon: "🐱", age: "adult" }, { id: "pc", name: "דנה", icon: "🦊", age: "adult" }],   // 3 players × 10 rounds = 30 turns (the test plays ~22)

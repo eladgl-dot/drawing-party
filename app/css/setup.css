@@ -64,8 +64,6 @@
   padding:0 20px;box-shadow:0 4px 0 #0004;margin-inline-start:8px;white-space:nowrap}
 .howbig:active{transform:translateY(2px);box-shadow:0 2px 0 #0004}
 .hsheet .hwelcome{font-size:64px;line-height:1;margin-bottom:6px}
-.hsheet .hbox.first h3{font-size:34px}
-.hsheet .hbox.first .go{font-size:25px;padding:14px 28px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#eceaff;color:#1f2140;padding:10px 18px;border-radius:999px;
   font-weight:700;z-index:60;box-shadow:0 8px 24px #0006}
 
@@ -75,7 +73,7 @@
 .vrow .v{flex:1;font-size:20px}
 /* settings sheet */
 .sheet{position:fixed;inset:0;background:#0008;z-index:40;display:flex;align-items:center;justify-content:center}
-.sheet .box{width:min(760px,94vw);max-height:92vh;overflow:auto;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px 20px}
+.sheet .box{width:min(760px,94vw);max-height:92vh;overflow-y:auto;overflow-x:hidden;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px 20px}
 .sheet h2{margin:0;font-size:26px;display:flex;align-items:center;position:sticky;top:-18px;background:var(--card);padding:6px 0;z-index:1}
 .sheet h2 .sp{flex:1}
 .sheet .hint2{color:var(--muted);font-size:16px;margin:0 0 6px}
@@ -97,7 +95,8 @@
 .wwarn{margin:0 0 6px;padding:6px 12px;border-radius:12px;background:#3a2a12;border:2px solid #ffb84d;color:#ffd79a;font-size:16px}
 .whint .btn2{white-space:nowrap;font-size:16px}
 .ww i{font-style:normal;font-size:13px;color:var(--muted);margin-inline-start:6px}
-.agegrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}   /* 6 levels incl. קשה ממש (round 12) */
+.agegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}   /* 6 levels incl. קשה ממש: 3+3, the sheet never fits 6 in a row (round 13) */
+@media (max-width:560px){.agegrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .agegrid > div{background:#262944;border-radius:12px;padding:8px;text-align:center;font-size:17px;display:flex;flex-direction:column;gap:6px;align-items:center}
 .agegrid .stepper button{padding:2px 8px}
 .agegrid .stepper span{padding:2px 4px;min-width:46px}
@@ -198,3 +197,83 @@
 .hsheet .hchips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .hsheet .hremote .hbtns button{min-height:52px;font-size:19px}
 .hsheet .hremote .b2:disabled{opacity:.35}
+/* round 13: first-visit intro, 3 cards */
+.hsheet .hbox.intro{width:min(660px,94vw);max-height:94vh;overflow-y:auto;padding:20px 26px}
+.hsheet .hbox.intro h3{font-size:30px}
+.hsheet .intro ul{list-style:none;padding:0;margin:0 0 14px;text-align:start;display:flex;flex-direction:column;gap:8px}
+.hsheet .intro li{display:flex;gap:12px;align-items:center;font-size:20px;background:#262944;border-radius:14px;padding:9px 14px}
+.hsheet .intro li i{font-style:normal;font-size:26px;flex:none;width:34px;text-align:center}
+.hsheet .intro li small{color:var(--muted);display:block;font-size:16px;margin-top:2px}
+.hsheet .intro .dots{display:flex;gap:7px;justify-content:center;margin-bottom:14px}
+.hsheet .intro .dots i{width:10px;height:10px;border-radius:5px;background:var(--line);transition:width .2s}
+.hsheet .intro .dots i.on{background:var(--accent);width:28px}
+.hsheet .intro .go{font-size:22px;padding:14px 26px}
+/* round 13: back / pause / next on the how-to played on this device (opposite the ✕) */
+.hsheet .hnav{position:fixed;top:14px;right:14px;z-index:80;display:flex;gap:8px}
+.hsheet .hnav button{height:56px;min-width:56px;padding:0 16px;border-radius:16px;border:2px solid #d7d2ea;background:#fff;color:#1f2140;font-size:20px;font-weight:800;white-space:nowrap}
+.hsheet .hnav button:disabled{opacity:.35}
+/* round 13: "turn sideways" on a touch screen held upright (not shown after "להמשיך בכל זאת") */
+#rotUi{display:none}
+@media (orientation:portrait) and (pointer:coarse){
+  html:not(.rotok) #rotUi{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:30px;text-align:center;
+    background:radial-gradient(circle at 50% 35%,#2a2160,#141526 70%);color:var(--ink)}
+}
+#rotUi .rphone{width:90px;height:150px;border:6px solid var(--ink);border-radius:18px;position:relative;animation:rotTurn 2.4s ease-in-out infinite}
+#rotUi .rphone::after{content:"";position:absolute;bottom:8px;left:50%;width:22px;height:4px;margin-left:-11px;border-radius:2px;background:var(--ink)}
+@keyframes rotTurn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){#rotUi .rphone{animation:none;transform:rotate(-90deg)}}
+#rotUi h3{font-size:34px;margin:10px 0 0} #rotUi p{font-size:20px;color:var(--muted);margin:0}
+#rotUi .go{background:var(--accent);color:#fff;border:0;border-radius:16px;font-weight:800;font-size:24px;padding:16px 28px}
+#rotUi .rskip{background:none;border:0;color:var(--muted);font-size:18px;text-decoration:underline;padding:10px}
+/* ---------- round 13: phones ---------- */
+.ptabs{display:none}
+/* phone held sideways (short side under 500 px): compact header + side tabs, one card at a time (owner 4A) */
+@media (orientation:landscape) and (max-height:500px) and (max-width:960px){
+  #setup header{gap:6px;padding:6px 10px}
+  #setup .logo{font-size:20px}
+  .howbig{height:40px;font-size:17px;padding:0 10px;margin-inline-start:2px;border-radius:12px}
+  .hbtn{height:40px;min-width:40px;font-size:18px;padding:0 7px;border-radius:12px}
+  #setup .tvpill{font-size:15px;padding:4px 10px}
+  #setup main{grid-template-columns:150px minmax(0,1fr);gap:10px;padding:8px 10px;overflow:hidden}
+  .ptabs{display:flex;flex-direction:column;gap:6px;min-height:0}
+  .ptabs button{display:flex;align-items:center;gap:6px;border-radius:14px;padding:8px 10px;font-size:18px;font-weight:700;background:var(--card);border:2px solid var(--line);text-align:start;white-space:nowrap}
+  .ptabs button small{margin-inline-start:auto;color:var(--muted);font-weight:400;font-size:14px}
+  .ptabs button.on{background:#2f2a5c;border-color:var(--accent)}
+  .ptabs .start{margin-top:auto;justify-content:center;font-size:20px;padding:10px 6px;box-shadow:0 4px 0 #8f1f42;border:0}
+  #setup main > .card{display:none;min-height:0;padding:10px 12px;border-radius:16px}
+  #setup main[data-tab="players"] > .card[data-tab="players"],
+  #setup main[data-tab="teams"] > .card[data-tab="teams"],
+  #setup main[data-tab="game"] > .card[data-tab="game"]{display:flex}
+  #sGame{overflow-y:auto}
+  #sGame .start{display:none}                    /* the rail has ▶ */
+  .card h2{font-size:19px;margin-bottom:6px}
+  .plist{max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+  .prow{font-size:18px;padding:4px 8px}
+  .row{padding:7px 0;font-size:18px}
+  .team{min-height:80px}
+  .trow{margin-top:6px}
+  .shufrow{margin-top:6px}
+  .stepper.big button{width:48px;height:44px}
+  .stepper.big span{padding:6px}
+  /* sheets use the full height */
+  .sheet .box{max-height:96vh;padding:12px 16px}
+  .hsheet .hbox{padding:14px 18px}
+  .hsheet .intro .hwelcome{display:none}         /* phone: the 4-line card must fit with its buttons */
+  .hsheet .hbox.intro h3{font-size:24px;margin-bottom:6px}
+  .hsheet .intro li{font-size:17px;padding:6px 12px}
+  .hsheet .intro li small{font-size:14px}
+  .hsheet .intro ul{gap:5px;margin-bottom:8px}
+  .hsheet .intro .dots{margin-bottom:8px}
+  .hsheet .intro .go,.hsheet .go,.hsheet .b2{font-size:18px;padding:10px 18px}
+  .hsheet .hnav button,.hsheet .hclose{height:46px;min-width:46px;font-size:17px;padding:0 12px}
+  .hsheet .hnav{top:8px;right:8px} .hsheet .hclose{top:8px;left:8px}
+}
+/* phone held upright after "להמשיך בכל זאת": header wraps instead of running off the screen */
+@media (max-width:600px){
+  #setup header{flex-wrap:wrap}
+}
+/* review round 13: on the device the back/pause/next bar sits where "⏸ בהפסקה" was – move the badge to the bottom centre */
+#howtoUi .howto .paused{top:auto;bottom:12vh;right:50%;transform:translateX(50%)}
+@media (orientation:landscape) and (max-height:500px) and (max-width:960px){ .sheet h2{top:-12px} }
+/* narrow phones: one player per row, so names are not cut */
+@media (orientation:landscape) and (max-height:500px) and (max-width:759px){ .plist{grid-template-columns:minmax(0,1fr)} }

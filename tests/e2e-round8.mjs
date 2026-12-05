@@ -14,7 +14,7 @@ const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} $
 
 const browser = await chromium.launch({ channel: "msedge", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { localStorage.setItem("dp.howtoSeen", "1"); window.__dpAutoYes = true; window.__dpGuessCool = 0; });
+await ctx.addInitScript(() => { localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); window.__dpAutoYes = true; window.__dpGuessCool = 0; });
 const errors = [];
 let browserDialogs = 0;
 const watch = (p, tag) => {
@@ -29,7 +29,7 @@ const setup = { v: 2,
   mode: "single", wordsPerTurn: 2, cycles: 1, crazy: false,
   settings: { golden: false, timerOn: true, timer: { adult: 60, k: 60 }, showCategory: false, hotCold: true, sounds: true }, usedWords: [], gallery: [] };
 await tab.goto(BASE + "?local");
-await tab.evaluate((s) => { localStorage.clear(); localStorage.setItem("dp.howtoSeen", "1"); localStorage.setItem("dp.setup", JSON.stringify(s)); }, setup);
+await tab.evaluate((s) => { localStorage.clear(); localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); localStorage.setItem("dp.setup", JSON.stringify(s)); }, setup);
 await tab.reload();
 await tab.waitForFunction(() => window.__dp && window.__dp.play);
 const tv = await ctx.newPage(); watch(tv, "tv");

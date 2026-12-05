@@ -21,7 +21,7 @@ function watchErrors(p, tag) {
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
 await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; });   // in-app yes/no questions answer "yes"
-await ctx.addInitScript(() => localStorage.setItem("dp.howtoSeen", "1"));
+await ctx.addInitScript(() => { localStorage.setItem("dp.howtoSeen", "1"); localStorage.setItem("dp.introSeen", "1"); });
 const tab = await ctx.newPage(); watchErrors(tab, "tablet");
 const ALL = ["oneLine", "rainbow", "shrink", "upside", "blackout", "shapesOnly", "fading", "quake", "spotlight", "pixel", "gravity", "wobbly"];
 const setup = {

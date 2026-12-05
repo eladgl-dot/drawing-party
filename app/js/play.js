@@ -26,7 +26,7 @@ const GOLD_BG = "radial-gradient(circle at 50% 45%, #fff3b0, #f5c518 45%, #b8860
 
 export const CRAZY_BONUS = 30;                    // Crazy Mode: every turn gets 30 s more (owner round 8)
 
-export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, setTwist = () => {}, resetTools = () => {}, pauseTwist = () => {}, stopGesture = () => {}, hasTv = () => true, drawn = () => true, openGallery = () => {} }) {
+export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forgetCanvases, showScreen, toast, setTwist = () => {}, resetTools = () => {}, pauseTwist = () => {}, stopGesture = () => {}, hasTv = () => true, drawn = () => true, openGallery = () => {}, onDrawStart = () => {} }) {
   // ---------- DOM ----------
   const draw = document.getElementById("drawScreen");
   draw.insertAdjacentHTML("beforeend", `
@@ -213,6 +213,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     setTwist(twist, { at: twAt, state: () => ({ timerOn, dur, ends, left, twAt, pauseAt, scr: phase === "pause" ? "pause" : "draw" }) });
     openCanvas(cvId(turn.cur));
     showTurn();
+    onDrawStart();                                  // e.g. the two-finger zoom tip (round 13)
     tick = setInterval(onTick, 200);
     onTick();
   }

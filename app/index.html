@@ -63,10 +63,10 @@
 
   /* pop-ups */
   .pop{position:fixed;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:14px;z-index:6;box-shadow:0 14px 40px #0008}
-  #toolsPop{bottom:92px;width:340px;max-height:calc(100vh - 108px);overflow:auto}
+  #toolsPop{bottom:92px;width:340px;max-height:calc(100vh - 108px);overflow-y:auto;overflow-x:hidden}
   .pop h4{margin:6px 0 8px;font-size:16px;color:var(--muted);font-weight:500}
-  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-  .t{aspect-ratio:1;border-radius:14px;background:var(--card2);border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:29px;gap:2px}
+  .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}   /* minmax: the labels made it 36 px too wide (round 13) */
+  .t{aspect-ratio:1;min-width:0;padding:0;border-radius:14px;background:var(--card2);border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:29px;gap:2px}
   .t i{display:grid;place-items:center;font-style:normal}
   .t small{font-size:13px;color:var(--muted)}
   .t.on{background:var(--accent)} .t.on small{color:#fff}
@@ -96,6 +96,8 @@
 </head>
 <body>
 <section id="setup"></section>
+<div id="rotUi" aria-live="polite"><div class="rphone"></div><h3>סובבו את המכשיר לרוחב</h3><p>המשחק בנוי למסך שוכב – יש יותר מקום לציור</p>
+  <button class="go" id="rotFull">⛶ מסך מלא לרוחב</button><button class="rskip" id="rotSkip">להמשיך בכל זאת</button></div>
 <div id="drawScreen" hidden>
 <div id="stage"><canvas id="pad"></canvas></div>
 <div class="hint" id="hint">ציירו כאן – הציור יופיע בטלוויזיה</div>
@@ -226,19 +228,23 @@ let twist = null, twInfo = null, twTimer = 0;     // current twist (null = none)
 const lockedCvs = new Set();                      // One Line: canvases whose one line is done
 // The canvas sits between the top bar (word / timer), the tool bar under it and, in a game, the column of
 // game buttons on the left (owner round 8): no button covers the drawing.
-const AREA = { top: 94, bottom: 88, left: 12, right: 12, leftGame: 150 };
+// Sideways phone (round 13, owner 5A): the tools go into a column on the right (CSS), the board gets the height.
+const AREA_TAB = { top: 94, bottom: 88, left: 12, right: 12, leftGame: 150 };
+const AREA_PHONE = { top: 56, bottom: 8, left: 8, right: 122, leftGame: 116 };
+const PHONE = matchMedia("(orientation:landscape) and (max-height:500px) and (max-width:960px)");   // same rule as the CSS
 function layout() {
-  const running = document.body.classList.contains("running");
+  const running = document.body.classList.contains("running"), phone = PHONE.matches, AREA = phone ? AREA_PHONE : AREA_TAB;
   const x0 = running ? AREA.leftGame : AREA.left, w = innerWidth - x0 - AREA.right, h = innerHeight - AREA.top - AREA.bottom;
   const f = fitCanvas(w, h), r = { x: x0 + f.x, y: AREA.top + f.y, w: f.w, h: f.h };
   Object.assign(pad.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
   Object.assign(twOver.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
-  Object.assign($("tbar").style, { left: r.x + "px", width: r.w + "px" });
+  Object.assign($("tbar").style, phone ? { left: "", width: "" } : { left: r.x + "px", width: r.w + "px" });
   Object.assign($("zoomBadge").style, { left: r.x + 10 + "px", top: r.y + 10 + "px" });
   board.resize();
 }
 layout();
 addEventListener("resize", layout);
+PHONE.addEventListener("change", layout);       // phone ⇄ tablet layout can flip without a resize event
 new MutationObserver(layout).observe(document.body, { attributes: true, attributeFilter: ["class"] });   // game started / ended
 
 // ================= screens: setup ↔ game (play.js runs the turns) =================
@@ -257,6 +263,7 @@ const setupScreen = initSetupScreen($("setup"), {
     play.start();
   },
   onHowto: () => startHowto(),
+  onIntro: () => welcome(true),
   onGallery: () => showGallery(),
   onResetAll: () => { store.clear(); relay.clearCanvases().catch(() => toast("⚠️ הציורים בענן לא נמחקו – בדקו את האינטרנט")); },
 });
@@ -329,26 +336,84 @@ function startHowto() {
   ui.querySelector("#hNo").onclick = () => { howtoWaitTv = false; closeHowto(); };
   ui.querySelector("#hHere").onclick = () => {
     howtoWaitTv = false;
-    ui.innerHTML = `<div id="howtoHere"></div><button class="hclose" title="סגירה">✕</button>`;
-    howtoEnd = runHowto(ui.querySelector("#howtoHere"), { startAt: Date.now(), onEnd: () => closeHowto() });
+    ui.innerHTML = `<div id="howtoHere"></div><button class="hclose" title="סגירה">✕</button>
+      <div class="hnav"><button id="hhPrev">▶ הקודם</button><button id="hhPause" title="עצירה">⏸</button><button id="hhNext">הבא ◀</button></div>`;
+    // on this device: back / pause / next jump between chapters (owner round 13), same clock rules as the TV remote
+    let at = Date.now(), pauseAt = 0;
+    const stop = runHowto(ui.querySelector("#howtoHere"), { startAt: at, onEnd: () => closeHowto() });
+    const tNow = () => (pauseAt || Date.now()) - at;
+    const show = () => {
+      const ci = chapterAt(Math.max(0, tNow()));
+      ui.querySelector("#hhPrev").disabled = ci === 0;
+      ui.querySelector("#hhNext").disabled = ci === CHAPTERS.length - 1;
+      ui.querySelector("#hhPause").textContent = pauseAt ? "▶" : "⏸";
+    };
+    const jump = (i) => {
+      const c = CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, i))], n = Date.now();
+      at = n - c.at; if (pauseAt) pauseAt = n;
+      stop.sync({ at, pauseAt }); show();
+    };
+    const iv = setInterval(show, 300);
+    howtoEnd = () => { clearInterval(iv); stop(); };
+    ui.querySelector("#hhPrev").onclick = () => jump(chapterAt(tNow()) - 1);
+    ui.querySelector("#hhNext").onclick = () => jump(chapterAt(tNow()) + 1);
+    ui.querySelector("#hhPause").onclick = () => {
+      const n = Date.now();
+      if (pauseAt) { at += n - pauseAt; pauseAt = 0; } else pauseAt = n;
+      stop.sync({ at, pauseAt }); show();
+    };
+    show();
     ui.querySelector(".hclose").onclick = closeHowto;
   };
 }
 let howtoWaitTv = false, howtoTvTimer = 0;         // the "no TV" question is open: a TV connecting starts it there
 
-// First visit on this device: offer "how to play" in a pop-up (owner round 6). Asked once per device.
-function welcome() {
-  try {
-    if (localStorage.getItem("dp.howtoSeen")) return;
-    localStorage.setItem("dp.howtoSeen", "1");
-  } catch { return; }                              // storage blocked: skip the offer rather than break the page
+// First visit on this device: 3 short intro cards, the last one offers "how to play" (round 13, owner 1A/2A).
+// New key dp.introSeen, so devices that saw the old one-line welcome see this once too. ⚙️ → "👋 היכרות" opens it again.
+const INTRO = [
+  { icon: "🎨", title: "ברוכים הבאים למסיבת ציורים!", items: [
+    ["✏️", "מישהו מהקבוצה מצייר מילה סודית בטאבלט", "בלי אותיות ובלי לדבר 🤐"],
+    ["📺", "הציור מופיע בטלוויזיה, והקבוצה מנחשת", "ניחוש נכון = נקודה לקבוצה"],
+    ["👨‍👩‍👧‍👦", "לכל המשפחה: מגן ועד מבוגרים", "כל שחקן מקבל מילים בגובה שלו"]] },
+  { icon: "📱📺", title: "מה צריך?", items: [
+    ["📱", "<b>טאבלט אנדרואיד</b> – מומלץ", "מסך גדול = ציור נוח. בטלפון אנדרואיד זה עובד, רק קטן יותר"],
+    ["📺", "טלוויזיה עם Chromecast או Google TV", "באותה רשת Wi-Fi כמו הטאבלט"],
+    ["🌐", "דפדפן Chrome", "אייפון ואייפד – עוד לא (השידור לטלוויזיה לא עובד שם)"]] },
+  { icon: "🔄", title: "לפני שמתחילים", items: [
+    ["🔄", "מחזיקים את המכשיר לרוחב", "כך יש הכי הרבה מקום לציור"],
+    ["🤏", "שתי אצבעות על הדף = הגדלה", "לציור של פרטים קטנים"],
+    ["➕", "מוסיפים למסך הבית", "תפריט ⋮ ב-Chrome ← \"הוספה למסך הבית\" – נפתח במסך מלא"],
+    ["📺", "מחברים את הטלוויזיה בכפתור השידור למעלה", ""]] },
+];
+function welcome(force = false) {
+  if (!force) {
+    try {
+      if (localStorage.getItem("dp.introSeen")) return;
+      localStorage.setItem("dp.introSeen", "1");
+      localStorage.setItem("dp.howtoSeen", "1");
+    } catch { return; }                            // storage blocked: skip the intro rather than break the page
+  }
+  document.getElementById("welcomeUi")?.remove();
   const ui = Object.assign(document.createElement("div"), { id: "welcomeUi", className: "hsheet" });
-  ui.innerHTML = `<div class="hbox first"><div class="hwelcome">🎨❔</div><h3>ברוכים הבאים למסיבת ציורים!</h3>
-    <p>פעם ראשונה כאן? הסבר קצר של דקה מראה איך משחקים. אפשר לראות אותו שוב בכל רגע בכפתור ❔ למעלה.</p>
-    <div class="hbtns"><button class="go" id="wYes">❔ איך משחקים?</button><button class="b2" id="wNo">אחר כך</button></div></div>`;
   document.body.append(ui);
-  ui.querySelector("#wNo").onclick = () => ui.remove();
-  ui.querySelector("#wYes").onclick = () => { ui.remove(); startHowto(); };
+  let i = 0;
+  const draw = () => {
+    const c = INTRO[i], last = i === INTRO.length - 1;
+    ui.innerHTML = `<div class="hbox intro"><div class="hwelcome">${c.icon}</div><h3>${c.title}</h3>
+      <ul>${c.items.map(([ic, t, s]) => `<li><i>${ic}</i><div>${t}${s ? `<small>${s}</small>` : ""}</div></li>`).join("")}</ul>
+      <div class="dots">${INTRO.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
+      <div class="hbtns">${i > 0 ? `<button class="b2" id="wPrev">▶ הקודם</button>` : ""}${last
+        ? `<button class="go" id="wYes">❔ איך משחקים? (דקה)</button><button class="b2" id="wNo">יאללה, לשחק</button>`
+        : `<button class="go" id="wNext">הבא ◀</button><button class="b2" id="wNo">דילוג</button>`}</div></div>`;   // RTL: ▶ back on the right, like the how-to
+  };
+  ui.onclick = (e) => {
+    const id = e.target.closest("button")?.id;
+    if (id === "wNext") { i++; draw(); }
+    else if (id === "wPrev") { i--; draw(); }
+    else if (id === "wNo") ui.remove();
+    else if (id === "wYes") { ui.remove(); startHowto(); }
+  };
+  draw();
 }
 let play = null;
 function showScreen(which) {
@@ -356,11 +421,23 @@ function showScreen(which) {
   $("drawScreen").hidden = which !== "draw";
   if (which === "draw") layout();               // the canvas had no size while hidden
   closePops();
-  if (which === "draw" && !(play && play.running)) openCanvas("free");
+  if (which === "draw" && !(play && play.running)) { openCanvas("free"); zoomTip(); }
   if (play) play.idle(which);
 }
 $("home").onclick = () => showScreen("setup");
 const zoomOn = () => setupScreen.setup.settings.zoom;
+// Two-finger zoom tip on the board (round 13, owner 7A): the first drawing on this device; phones the first 3 turns.
+function zoomTip() {
+  if (!zoomOn()) return;
+  let n = 0;
+  try { n = Number(localStorage.getItem("dp.zoomTips")) || 0; if (n >= (PHONE.matches ? 3 : 1)) return; localStorage.setItem("dp.zoomTips", n + 1); } catch { return; }
+  document.getElementById("zoomTip")?.remove();
+  const r = pad.getBoundingClientRect();
+  const t = Object.assign(document.createElement("div"), { id: "zoomTip", textContent: "🤏 שתי אצבעות = הגדלה, לציור מדויק" });
+  Object.assign(t.style, { left: r.left + r.width / 2 + "px", top: r.top + r.height - 16 + "px" });
+  document.body.append(t);
+  setTimeout(() => t.remove(), 4300);
+}
 
 // One canvas per word: `cv` is the one being drawn; `store` keeps the ops of every canvas of this run
 // (so ⏮/⏭ between words shows each picture again).
@@ -931,10 +1008,28 @@ play = initPlay({
   hasTv: () => tvThere(),
   drawn: (id) => (store.get(id) || []).some((m) => m.type === "start" || m.type === "shape" || m.type === "fill"),
   openGallery: (rid) => showGallery(rid),
+  onDrawStart: () => zoomTip(),
   getSetup: () => setupScreen.setup, updateSetup: (s) => setupScreen.update(s),
 });
 play.idle("setup");
 welcome();
+// Upright touch screen: "turn sideways" page (CSS shows it, round 13 owner 3A). ⛶ = full screen + lock sideways (Android Chrome).
+{
+  const full = $("rotFull");
+  full.hidden = !document.documentElement.requestFullscreen;   // iPhone: no full screen for pages
+  full.onclick = async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+      await screen.orientation.lock("landscape");
+    }
+    catch { toast("סובבו את המכשיר ביד – הדפדפן לא מאפשר לסובב אוטומטית"); }
+  };
+  $("rotSkip").onclick = () => document.documentElement.classList.add("rotok");   // until the page reloads
+  // turned upright in the middle of a turn: the page covers the board, so pause the clock (review round 13)
+  matchMedia("(orientation:portrait) and (pointer:coarse)").addEventListener("change", (e) => {
+    if (e.matches && !document.documentElement.classList.contains("rotok") && play.running && play.phase === "draw") $("gPause").click();
+  });
+}
 $("setBtn").hidden = !setupScreen.setup.settings.debug;
 
 // ================= version + updates =================

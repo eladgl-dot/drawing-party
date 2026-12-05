@@ -144,3 +144,81 @@ body.running .corner{left:164px}
 #twInk b i{display:block;height:100%;background:#ff9f1c;transition:width .1s linear}
 #twInk.empty b i{background:#ff5a5f}
 #twInk em{font-style:normal}
+
+/* ---------- round 13: drawing on a sideways phone (owner 5A; layout() in index.html uses the same rule) ----------
+   left: ⏸ + game buttons · top: word + clock · right: tools in 2 columns · the board gets the rest */
+@media (orientation:landscape) and (max-height:500px) and (max-width:960px){
+  .fab{width:42px;height:42px;font-size:22px;border-radius:12px}
+  .corner{top:6px;left:8px;gap:6px}
+  body.running .corner{left:116px}
+  .act{height:42px;font-size:17px;padding:0 10px;border-radius:12px}
+  .act.gpause{top:6px;left:8px;width:100px;justify-content:center}
+  #gActs{left:8px;top:56px;bottom:8px;width:100px;gap:6px}
+  #gActs .act{font-size:16px;padding:2px 4px;border-radius:12px}
+  #gActs .act.ok{font-size:19px}
+  #gActs .act.hc svg{width:22px;height:22px}
+  .act.sim .simi{font-size:22px}
+  .act.hc .badge{font-size:13px;top:-6px;left:-6px;padding:1px 5px}
+  .gtop{top:6px;left:220px;right:122px;gap:6px}
+  body:not(.running) .gtop{left:122px}
+  .gword{font-size:22px;padding:0 16px;border-radius:12px;line-height:1.1;display:flex;align-items:center;gap:8px}
+  .gword small{display:inline;font-size:13px}
+  .gtimer{font-size:24px;min-width:70px;padding:0 8px;border-radius:12px;border-width:2px}
+  .garrow{width:44px;font-size:24px;border-radius:12px;border-width:2px}
+  .gtop.multi .garrow{width:40px;font-size:22px}
+  .gtop.multi .gword{font-size:18px;padding:0 10px}
+  .gtop.multi .gword small{font-size:12px}
+  .hint{font-size:18px}
+  /* the tool bar becomes a 2-column grid on the right */
+  #tbar{top:8px;bottom:8px;right:8px;left:auto;width:106px;height:auto;display:grid;grid-template-columns:repeat(2,48px);grid-auto-rows:48px;
+    gap:6px 8px;align-content:center;justify-content:center;justify-items:center;align-items:center;direction:rtl}
+  #tbar .grp{display:contents}
+  #tbar .sep{display:none}
+  #tbar .tb{width:48px;height:48px;border-radius:12px;font-size:20px}
+  #tbar .tb i{height:24px}
+  #tbar .tb small{font-size:10px}
+  #quick .qc{width:40px;height:40px}
+  #curColor{width:42px !important;height:42px !important}
+  #sizes .sz{width:44px;height:44px;border-radius:12px}
+  #toolsPop{top:8px;bottom:auto;right:122px;left:auto !important;max-height:calc(100vh - 16px)}
+  #setPop{top:56px}
+  /* game screens (pass, countdown, between turns, end): smaller text so they fit the short screen */
+  .gscr{gap:6px;padding:10px;overflow-y:auto;justify-content:safe center}
+  .gscr .who{font-size:40px}
+  .gscr .sub{font-size:19px}
+  .gscr .go{margin-top:8px;padding:10px 30px;font-size:24px}
+  .gscr .btn2{padding:8px 18px;font-size:18px}
+  .gscr .num{font-size:130px}
+  .gscr .trophy{font-size:56px}
+  .card2{padding:10px 16px}
+  .card2 h2{font-size:28px}
+  .res span{font-size:19px;padding:4px 10px}
+  .bar{font-size:18px}
+  .bar .fill{height:30px;font-size:20px}
+  .gscr .twbig b{font-size:30px} .gscr .twbig span{font-size:18px}
+}
+/* short phones (≤ 380 px tall): 7 rows of tools must still fit */
+@media (orientation:landscape) and (max-height:380px) and (max-width:960px){
+  #tbar{grid-template-columns:repeat(2,42px);grid-auto-rows:42px;gap:5px 8px;width:100px}
+  #tbar .tb{width:42px;height:42px;font-size:18px} #tbar .tb i{height:20px} #tbar .tb small{font-size:9px}
+  #quick .qc{width:36px;height:36px} #curColor{width:38px !important;height:38px !important} #sizes .sz{width:40px;height:40px}
+  #gActs .act{font-size:15px}
+}
+/* phone: the pause menu in 2 columns so it fits the short screen without scrolling */
+@media (orientation:landscape) and (max-height:500px) and (max-width:960px){
+  .gscr .pchips{gap:10px;margin:4px 0}
+  .gscr .pchip{font-size:17px;padding:4px 12px;border-radius:12px}
+  .gscr .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:min(720px,96vw);margin-top:4px}
+  .gscr .menu .go,.gscr .menu .linkbtn{grid-column:1/-1}
+  .gscr .menu label{font-size:16px;padding:6px 10px;border-radius:12px}
+  .gscr .menu .btn2{font-size:16px;padding:8px 10px}
+  #gPauseScr .who{font-size:30px}
+  .tvlost{font-size:17px;padding:6px 12px} .tvlost .small{font-size:14px}
+}
+/* round 13 (owner 7A): two-finger zoom tip at the bottom of the board, fades out by itself */
+#zoomTip{position:fixed;z-index:6;transform:translate(-50%,-100%);background:#1f2140e8;color:#fff;border-radius:999px;padding:10px 20px;font-size:20px;font-weight:700;
+  white-space:nowrap;pointer-events:none;box-shadow:0 6px 20px #0005;animation:zoomTip 4.3s ease forwards}
+@keyframes zoomTip{0%{opacity:0;transform:translate(-50%,-80%)}8%,85%{opacity:1;transform:translate(-50%,-100%)}100%{opacity:0;transform:translate(-50%,-100%)}}
+@media (orientation:landscape) and (max-height:500px) and (max-width:960px){#zoomTip{font-size:16px;padding:7px 14px}}
+/* review round 13: the shapes-only twist turns #barShapes on with 2 ids – keep its buttons in the phone tool grid */
+@media (orientation:landscape) and (max-height:500px) and (max-width:960px){ .tw-shapesOnly #tbar #barShapes{display:contents} }

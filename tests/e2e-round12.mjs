@@ -14,7 +14,7 @@ const bail = (e) => { console.log(results.join("\n")); console.log("STOPPED:", e
 process.on("uncaughtException", bail); process.on("unhandledRejection", bail);
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; localStorage.setItem("dp.howtoSeen", "1"); });
+await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); });
 const tab = await ctx.newPage();
 tab.on("pageerror", (e) => errors.push("pageerror: " + e.message));
 await tab.goto(BASE + "?local");
