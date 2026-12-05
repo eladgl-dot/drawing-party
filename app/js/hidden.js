@@ -18,7 +18,21 @@ export function toggleHidden(word) {
 export function showAllWords() { save(new Set()); }
 
 /** The bank without this device's hidden words. */
-export function visibleBank(bank) {
-  const set = hiddenWords();
+export function visibleBank(bank, set = hiddenWords()) {
   return set.size ? bank.filter((x) => !set.has(x.w)) : bank;
+}
+
+/**
+ * The words a turn of this level may use. Every word of the level hidden → all of them come back for the game
+ * (a level must never get stuck), and allHidden tells the tablet to say so.
+ */
+export function wordPool(bank, age, set = hiddenWords()) {
+  const pool = visibleBank(bank, set);
+  const allHidden = !pool.some((x) => x.age === age) && bank.some((x) => x.age === age);
+  return { pool: allHidden ? bank : pool, allHidden };
+}
+
+/** Levels whose words are all hidden (the viewer warns about them). */
+export function emptyLevels(bank, ages, set = hiddenWords()) {
+  return ages.filter((a) => bank.some((x) => x.age === a) && bank.every((x) => x.age !== a || set.has(x.w)));
 }

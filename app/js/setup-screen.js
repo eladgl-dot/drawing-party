@@ -8,7 +8,7 @@ import {
 } from "./setup.js";
 import { VERSION, serverVersion, hardRefresh } from "./version.js";
 import { ask } from "./dialog.js";
-import { hiddenWords, toggleHidden, showAllWords } from "./hidden.js";
+import { hiddenWords, toggleHidden, showAllWords, emptyLevels } from "./hidden.js";
 
 const KEY = "dp.setup";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -325,11 +325,18 @@ export function initSetupScreen(root, { onStart, onChange = () => {}, onHowto = 
       <div class="chips wtabs">${AGES.map((a) => `<button class="tog" data-lv="${a.id}">${a.label} ${count(a.id)}</button>`).join("")}</div>
       <div class="whint"><span>לחיצה על מילה מוציאה אותה מהמשחק (רק בטאבלט הזה). לחיצה נוספת מחזירה.</span>
         <button class="btn2" data-unhide></button></div>
+      <p class="wwarn" hidden></p>
       <div class="wlist"></div>`;
     const list = box.querySelector(".wlist"), input = box.querySelector(".wsearch"), unhide = box.querySelector("[data-unhide]");
     let hidden = hiddenWords();
     const chip = (x, note = "") => `<span class="ww${hidden.has(x.w) ? " off" : ""}" data-w="${esc(x.w)}">${esc(x.w)}${note}</span>`;
-    const tally = () => { unhide.textContent = `↩️ החזרת הכל (${hidden.size})`; unhide.hidden = !hidden.size; };
+    const warn = box.querySelector(".wwarn");
+    const tally = () => {
+      unhide.textContent = `↩️ החזרת הכל (${hidden.size})`; unhide.hidden = !hidden.size;
+      const empty = emptyLevels(bank, AGES.map((a) => a.id), hidden).map(ageLabel);
+      warn.hidden = !empty.length;
+      warn.textContent = empty.length ? `⚠️ כל המילים של ${empty.join(", ")} הוסתרו – במשחק יחזרו כולן` : "";
+    };
     const show = () => {
       tally();
       box.querySelectorAll("[data-lv]").forEach((b) => b.classList.toggle("on", !q && b.dataset.lv === level));

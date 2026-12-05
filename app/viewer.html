@@ -49,6 +49,7 @@
   .scr b.big{font-size:12vh;font-weight:800;line-height:1.1}
   .scr span{font-size:6vh;color:var(--muted)}
   #scrCount,#scrPass{background:var(--tc);color:#fff}
+  html.tcbg,html.tcbg body{background:var(--tc)}
   #scrCount span,#scrPass span{color:#fff;opacity:.9}
   #scrCount b{font-size:52vh;line-height:.9}
   /* direct talk to the players (owner answer 24B): as large as fits – .fit text is sized by fitText() */
@@ -159,7 +160,8 @@
   #scrShow.final .info{gap:1.1vh;justify-content:flex-start;padding:3vh 2vw;background:radial-gradient(circle at 50% 12%,#fff3d6,var(--bg) 60%)}
   body.dark #scrShow.final .info{background:radial-gradient(circle at 50% 12%,#3b2c8a,var(--bg) 62%)}
   #sWin .trophy{font-size:9vh;line-height:1}
-  #sWinWho{font-size:5.4vh;font-weight:900;line-height:1.1}
+  #sWinWho{font-size:5.4vh;font-weight:900;line-height:1.1;overflow-wrap:anywhere}
+  #sWinWho.long{font-size:4.2vh} #sWinWho.xlong{font-size:3.2vh}
   #sWinBars .bar{font-size:3.2vh;margin:.6vh 0}
   #sWin{border-bottom:.3vh solid var(--line);padding-bottom:1.4vh}
   #scrShow.final #sWord{font-size:6.4vh} #scrShow.final #sTitle{font-size:3.2vh} #scrShow.final #sWho,#scrShow.final #sOk{font-size:3.6vh}
@@ -349,6 +351,8 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const LIVE = new Set(["draw", "pause", "free"]);
 let S = null, curCv = null, stopWatch = null, lastFlash = null, lastMv = null, watchedAt = 0;
+let flashEl = null, flashT = 0;                       // the hot / cold / ≈ flash on screen now (showFlash)
+const evKey = (e) => e.n + "@" + e.at;              // a flash / word move: its count restarts each turn, its time does not
 let tvTwist = null, spotRaf = 0;                    // Crazy Mode twist shown now (Phase 6)
 // Phase 4: sounds play on the TV (owner default 26A); each event fires once, tracked by these keys
 const sfx = createSounds(() => !S || S.sounds !== false);
@@ -402,13 +406,21 @@ function fitText(el, maxVh) {
   for (let i = 0; i < 8 && el.scrollWidth > room; i++) { size *= Math.min(0.97, room / el.scrollWidth); el.style.fontSize = Math.floor(size) + "px"; }
 }
 const SCREENS = ["wait", "scrLobby", "scrPass", "scrCount", "scrPause", "scrBetween", "scrWin", "scrShow"];
-function only(id) { for (const x of SCREENS) $(x).hidden = x !== id; }
+// Owner 2026-12-05: on the Chromecast the first "next player" + countdown of a game showed white until the drawing began.
+// The white is the drawing board under a screen the TV had not painted yet. So: the board is hidden whenever a full screen
+// covers it, and pass / countdown put the team colour on the page itself – anything not painted yet shows that colour.
+function only(id) {
+  for (const x of SCREENS) $(x).hidden = x !== id;
+  $("board").style.visibility = id ? "hidden" : "";
+  document.documentElement.classList.toggle("tcbg", id === "scrPass" || id === "scrCount");
+}
+const col = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || "") ? c : "#7b5cff");   // team colours go into style: only a #hex gets in (review v0.9)
 const lg = (x) => (x && x.logo ? x.logo + " " : "");      // team logo in plain text (round 9: on every TV screen)
 const logo = (x) => (x && x.logo ? `<span class="logo">${esc(x.logo)}</span>` : "");
-const scoreChips = (list) => list.map((x) => `<div class="s"><i style="background:${x.color}"></i>${logo(x)}<bdi>${esc(x.name)}</bdi> ${iso(x.score)}</div>`).join("");
+const scoreChips = (list) => list.map((x) => `<div class="s"><i style="background:${col(x.color)}"></i>${logo(x)}<bdi>${esc(x.name)}</bdi> ${iso(x.score)}</div>`).join("");
 const bars = (list) => {
   const max = Math.max(1, ...list.map((x) => x.score));
-  return list.map((x) => `<div class="bar"><span>${logo(x)}<bdi>${esc(x.name)}</bdi></span><div class="fill" style="width:${Math.max(8, x.score / max * 100)}%;background:${x.color}">${iso(x.score)}</div></div>`).join("");
+  return list.map((x) => `<div class="bar"><span>${logo(x)}<bdi>${esc(x.name)}</bdi></span><div class="fill" style="width:${Math.max(8, x.score / max * 100)}%;background:${col(x.color)}">${iso(x.score)}</div></div>`).join("");
 };
 // QR code to the phone page that makes the drawing's fast-forward video (round 8, idea 8)
 const siteBase = new URL("./", location.href).href;
@@ -442,14 +454,15 @@ relay.onState((st) => {
     fxTurn = String(st.cv || "").replace(/w\d+$/, ""); fxDone = st.done || 0;
     if (st.result) fxBetween = st.result.words.map((w) => w.cv).join(",");
     if (st.scr === "win") fxWin = st.rid;
-    if (st.flash) lastFlash = st.flash.n;
-    if (st.mv) lastMv = st.mv.n;
+    if (st.flash) lastFlash = evKey(st.flash);
+    if (st.mv) lastMv = evKey(st.mv);
   }
   if (st.scr !== "win") stopConfetti();
+  if (st.scr !== "draw") clearFlash();
   applyTwist(st.scr === "draw" || st.scr === "pause" ? st.tw : null);
   renderer.pauseFx(st.scr === "pause");            // fading / falling ink waits during the pause
   document.body.classList.toggle("dark", !!st.dark);
-  if (st.team) document.body.style.setProperty("--tc", st.team.color);
+  if (st.team) document.documentElement.style.setProperty("--tc", col(st.team.color));   // on <html>: its background uses it too
   watch(LIVE.has(st.scr) ? st.cv : null);
   const live = st.scr === "draw" || st.scr === "pause";
   $("hud").hidden = $("hScores").hidden = !live;
@@ -490,7 +503,7 @@ relay.onState((st) => {
     $("hCat").hidden = !st.cat || st.scr === "pause";
     $("hCat").textContent = "קטגוריה: " + (st.cat || "");
     $("pauseWho").innerHTML = `🎨 התור של <bdi>${esc(st.player)}</bdi> · ${logo(st.team)}<bdi>${esc(st.team.name)}</bdi>`;
-    $("pauseScores").innerHTML = st.scores.map((x) => `<div class="ps${x.id === st.team.id ? " now" : ""}" style="--c:${x.color}">${logo(x)}<bdi>${esc(x.name)}</bdi> ${iso(x.score)}</div>`).join("");
+    $("pauseScores").innerHTML = st.scores.map((x) => `<div class="ps${x.id === st.team.id ? " now" : ""}" style="--c:${col(x.color)}">${logo(x)}<bdi>${esc(x.name)}</bdi> ${iso(x.score)}</div>`).join("");
     only(st.scr === "pause" ? "scrPause" : null);
     const turnKey = String(st.cv || "").replace(/w\d+$/, "");
     if (turnKey !== fxTurn) { fxTurn = turnKey; fxDone = st.done || 0; }
@@ -501,14 +514,14 @@ relay.onState((st) => {
     }
     // round 10: the drawer moved to another word (skip / back / give up) – say it big for a moment, the picture changes too
     if (!st.mv) lastMv = null;
-    else if (st.mv.n !== lastMv) {
-      lastMv = st.mv.n;
+    else if (evKey(st.mv) !== lastMv) {               // n restarts each turn: n + time is unique
+      lastMv = evKey(st.mv);
       const MV = { skip: ["⏭️ דילוג", "#7b5cff"], back: ["⏮️ חזרה", "#2d9cff"], giveUp: ["🏳️ ויתור", "#b7791f"] }[st.mv.k] || ["➡️", "#7b5cff"];
       if (relay.now() - st.mv.at < 3000) burst(`${MV[0]} · מילה ${iso(st.wi + " / " + st.wn)}`, { color: MV[1], size: "11vh", ms: 1700 });
     }
     if (!st.flash) lastFlash = null;               // the tablet starts counting again each turn
-    else if (st.flash.n !== lastFlash) {
-      lastFlash = st.flash.n;
+    else if (evKey(st.flash) !== lastFlash) {
+      lastFlash = evKey(st.flash);
       if (relay.now() - st.flash.at < 3000) { showFlash(st.flash.k); sfx.play(st.flash.k); }
     }
   } else if (st.scr === "between") {
@@ -530,12 +543,15 @@ relay.onState((st) => {
     const solo = st.scores.length === 1;
     $("winWho").textContent = solo ? `כל הכבוד! ${iso(st.scores[0].score)} נקודות` :
       names.length > 1 ? "תיקו! " + st.winners.map((x) => lg(x) + fsi(x.name)).join(" · ") : lg(st.winners[0]) + fsi(names[0]) + " ניצחו!";
-    $("winWho").style.color = names.length > 1 || solo ? "" : st.winners[0].color;
+    $("winWho").style.color = names.length > 1 || solo ? "" : col(st.winners[0].color);
     $("winBars").innerHTML = bars(st.scores);
     // round 11 (owner 3A): the drawings slideshow IS the end screen, with the winner and final results on the side.
     // The side panel gets the same winner text and bars; no drawings at all → the 🏆 screen as before.
     $("sWinWho").textContent = $("winWho").textContent;
     $("sWinWho").style.color = $("winWho").style.color;
+    const wl = $("sWinWho").textContent.length;      // the side panel is narrow: a long name or a tie list gets smaller (review v0.9)
+    $("sWinWho").classList.toggle("long", wl > 20 && wl <= 38);
+    $("sWinWho").classList.toggle("xlong", wl > 38);
     $("sWinBars").innerHTML = bars(st.scores);
     planShow(st);
     if (!showOn) { only("scrWin"); fitText($("winWho"), 17); }
@@ -544,17 +560,16 @@ relay.onState((st) => {
   clockTick();
 });
 
+// hot / cold / ≈ flash: one at a time (a new press replaces it), gone when the TV leaves the drawing (review v0.9)
+function clearFlash() { clearTimeout(flashT); if (flashEl) { flashEl.remove(); flashEl = null; } }
 function showFlash(k) {
+  clearFlash();
   if (k === "sim") {                               // round 11 (owner 2A): ≈ similar word – a line under it says what to do
-    const el = Object.assign(document.createElement("div"), { className: "simflash" });
-    el.innerHTML = `≈ מילה דומה!<small>כמעט – תגידו את זה במילה אחרת</small>`;
-    document.body.append(el);
-    setTimeout(() => el.remove(), 2000);
-    return;
-  }
-  const el = Object.assign(document.createElement("div"), { className: "emoji", textContent: k === "hot" ? "🔥" : "🧊" });
-  document.body.append(el);
-  setTimeout(() => el.remove(), 1500);
+    flashEl = Object.assign(document.createElement("div"), { className: "simflash" });
+    flashEl.innerHTML = `≈ מילה דומה!<small>כמעט – תגידו את זה במילה אחרת</small>`;
+  } else flashEl = Object.assign(document.createElement("div"), { className: "emoji", textContent: k === "hot" ? "🔥" : "🧊" });
+  document.body.append(flashEl);
+  flashT = setTimeout(clearFlash, k === "sim" ? 2000 : 1500);
 }
 
 // ---------- Crazy Mode on the TV (Phase 6): upside down, spotlight, shrinking frame, fade / gravity ----------
@@ -705,7 +720,7 @@ function showBetween(st) {
     : r.points ? `✔ ניחשו!${r.points > 1 ? " ⭐ " + iso("+" + r.points) : ""}` : "✖ לא ניחשו הפעם";
   $("bWho").innerHTML = `<bdi>${esc(st.player)}</bdi> · ${logo(st.team)}<bdi>${esc(st.team.name)}</bdi>`;
   $("bBars").innerHTML = bars(st.scores);
-  $("bNext").innerHTML = st.next ? `התור הבא: ${logo(st.next.team)}<bdi>${esc(st.next.team.name)}</bdi><b style="color:${esc(st.next.team.color)}"><bdi>${esc(st.next.player)}</bdi></b>` : "זה היה התור האחרון!";
+  $("bNext").innerHTML = st.next ? `התור הבא: ${logo(st.next.team)}<bdi>${esc(st.next.team.name)}</bdi><b style="color:${col(st.next.team.color)}"><bdi>${esc(st.next.player)}</bdi></b>` : "זה היה התור האחרון!";
   $("bLbl").textContent = "▶ הציור של " + fsi(st.player);
   only("scrBetween");
   const key = r.words.map((w) => w.cv).join(",");
@@ -758,7 +773,7 @@ function showLobby(lb) {
   const cols = lb.teams.length;
   $("lTeams").style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   $("lTeams").classList.toggle("many", cols >= 4);
-  $("lTeams").innerHTML = lb.teams.map((t) => `<div class="lteam" style="--c:${esc(t.color)};--cb:${/^#[0-9a-f]{6}$/i.test(t.color) ? t.color + "24" : "#ffffff10"}">
+  $("lTeams").innerHTML = lb.teams.map((t) => `<div class="lteam" style="--c:${col(t.color)};--cb:${/^#[0-9a-f]{6}$/i.test(t.color) ? t.color + "24" : "#ffffff10"}">
       <div class="lname">${t.logo ? `<span class="llogo">${esc(t.logo)}</span>` : ""}<bdi>${esc(t.name)}</bdi></div>
       <div class="lpl">${t.players.length ? t.players.map((p) => `<div class="${!first && !seen.has(p.id) ? "pop" : ""}"><bdi>${esc(p.l)}</bdi>${lvlTag(p.a)}</div>`).join("") : `<div class="lempty">…</div>`}</div></div>`).join("");
   lobbySeen = lb.teams.flatMap((t) => t.players.map((p) => p.id));
@@ -789,7 +804,7 @@ function runShow(items, title, final = false) {
       begin(i) {
         const e = items[i];
         $("sWord").textContent = "❔";
-        $("sWho").innerHTML = `<i style="display:inline-block;width:2.2vh;height:2.2vh;border-radius:50%;background:${esc(e.color)};margin-inline-end:.6vw"></i><bdi>${esc(e.player)}</bdi> · ${e.logo ? esc(e.logo) + " " : ""}<bdi>${esc(e.team)}</bdi>`;
+        $("sWho").innerHTML = `<i style="display:inline-block;width:2.2vh;height:2.2vh;border-radius:50%;background:${col(e.color)};margin-inline-end:.6vw"></i><bdi>${esc(e.player)}</bdi> · ${e.logo ? esc(e.logo) + " " : ""}<bdi>${esc(e.team)}</bdi>`;
         $("sOk").textContent = "";
         $("sCount").textContent = items.length > 1 ? `${iso(i + 1 + " / " + items.length)}` : "";
         $("sFF").classList.remove("done");

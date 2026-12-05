@@ -94,6 +94,7 @@
 .ww.off{background:#3a1d28;border-color:#ff5a5f;color:#ff9aa0;text-decoration:line-through}
 .whint{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px;margin:0 0 6px}
 .whint span{flex:1}
+.wwarn{margin:0 0 6px;padding:6px 12px;border-radius:12px;background:#3a2a12;border:2px solid #ffb84d;color:#ffd79a;font-size:16px}
 .whint .btn2{white-space:nowrap;font-size:16px}
 .ww i{font-style:normal;font-size:13px;color:var(--muted);margin-inline-start:6px}
 .agegrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}   /* 6 levels incl. קשה ממש (round 12) */

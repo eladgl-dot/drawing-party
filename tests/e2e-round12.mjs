@@ -88,12 +88,67 @@ await tab.evaluate(([s, hide]) => { localStorage.setItem("dp.setup", JSON.string
   [setup, kWords.slice(3)]);
 await tab.reload();
 await tab.waitForFunction(() => window.__dp && window.__dp.play);
+const tv = await ctx.newPage();
+tv.on("pageerror", (e) => errors.push("tv pageerror: " + e.message));
+await tv.setViewportSize({ width: 1280, height: 720 });
+await tv.goto(await tab.getAttribute("#viewerLink", "href"));
+await tv.waitForFunction(() => window.__dp && window.__dp.board);
+await tab.bringToFront();
 await tab.click("[data-act=start]");
 await tab.waitForSelector("#gPass", { state: "visible" });
+// owner 2026-12-05 (Chromecast: white until the drawing began): behind "next player" no white board, the page is the team colour
+await tv.waitForSelector("#scrPass", { state: "visible", timeout: 4000 });
+const behind = await tv.evaluate(() => ({ board: getComputedStyle(document.getElementById("board")).visibility,
+  html: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor }));
+ok("TV pass: the white board is hidden", behind.board === "hidden", behind.board);
+ok("TV pass: page background is the team colour", behind.html === "rgb(255, 90, 95)" && behind.body === "rgb(255, 90, 95)", behind.html + " / " + behind.body);
 await tab.click("#gReady");
 await tab.waitForFunction(() => window.__dp.play.turn);
 const picked = await tab.evaluate(() => window.__dp.play.turn.words.map((x) => x.w));
 ok("game: only words that are not hidden", picked.length === 3 && picked.every((w) => keep.includes(w)), picked.join(", "));
+
+// ---------- review v0.9: ≈ flash leaves with the turn; ✔ rest does not carry into the next turn ----------
+await tab.waitForSelector("#gCount", { state: "hidden", timeout: 8000 });
+await tv.waitForSelector("#hud", { state: "visible", timeout: 3000 });
+const drawing = await tv.evaluate(() => ({ board: getComputedStyle(document.getElementById("board")).visibility, tc: document.documentElement.classList.contains("tcbg") }));
+ok("TV draw: the board is back and the team-colour page is off", drawing.board === "visible" && !drawing.tc, JSON.stringify(drawing));
+await tab.click("#gSim");
+await tv.waitForSelector(".simflash", { timeout: 2000 }).catch(() => {});
+ok("TV shows the ≈ flash", (await tv.$$(".simflash")).length === 1);
+await tab.click("#gSim");
+await tv.waitForTimeout(400);
+ok("a second ≈ press replaces the flash (no stack)", (await tv.$$(".simflash")).length === 1);
+await tab.click("#gGuessed"); await tab.click("#gGuessed");
+await tab.evaluate(() => { window.__dpGuessCool = 2000; });
+await tab.click("#gGuessed");                                       // last word: the turn ends, ✔ starts resting
+await tv.waitForSelector("#scrBetween", { state: "visible", timeout: 4000 });
+ok("TV: the ≈ flash is gone once the turn ended", (await tv.$$(".simflash")).length === 0);
+await tab.bringToFront();
+await tab.click("#gContinue");
+await tab.waitForSelector("#gPass", { state: "visible" });
+await tab.click("#gReady");
+await tab.waitForSelector("#gCount", { state: "hidden", timeout: 8000 });
+ok("next turn: ✔ is ready at once (no rest carried over)", !(await tab.evaluate(() => document.getElementById("gGuessed").classList.contains("cool"))));
+await tab.evaluate(() => { window.__dpGuessCool = 0; });
+
+// ---------- review v0.9: every word of the level hidden → the level still plays, the tablet says why ----------
+await tab.evaluate(([s, hide]) => { localStorage.setItem("dp.setup", JSON.stringify(s)); localStorage.setItem("dp.hiddenWords", JSON.stringify(hide)); },
+  [setup, kWords]);
+await tab.reload();
+await tab.waitForFunction(() => window.__dp && window.__dp.play);
+await tab.click("#sOpenSettings"); await tab.click("[data-words]");
+await tab.waitForSelector(".wsheet .wtabs");
+const warn = await tab.textContent(".wsheet .wwarn");
+ok("viewer warns: all words of גן hidden", (await tab.isVisible(".wsheet .wwarn")) && warn.includes("גן"), warn);
+await tab.screenshot({ path: `${OUT}/r12-viewer-warn.png` });
+await tab.click(".wsheet [data-close]"); await tab.click(".sheet [data-close]");
+await tab.click("[data-act=start]");
+await tab.waitForSelector("#gPass", { state: "visible" });
+await tab.click("#gReady");
+await tab.waitForFunction(() => window.__dp.play.turn, null, { timeout: 3000 }).catch(() => {});
+const all = await tab.evaluate(() => window.__dp.play.turn && window.__dp.play.turn.words.map((x) => x.w));
+ok("game: a level with every word hidden still gets words", !!all && all.length === 3 && all.every((w) => kWords.includes(w)), String(all));
+ok("tablet says the level's words were all hidden", (await tab.$$eval(".toast", (t) => t.map((x) => x.textContent).join(" | "))).includes("הוסתרו"));
 ok("no page errors", errors.length === 0, errors.join(" ; "));
 
 await browser.close();

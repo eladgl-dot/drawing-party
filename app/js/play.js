@@ -6,7 +6,7 @@ import {
   applyResult, runOver, standings, turnsPerCycle, turnSeconds, cheersFor, goldenTurns,
 } from "./game.js";
 import { addEntries } from "./gallery.js";
-import { visibleBank } from "./hidden.js";
+import { wordPool } from "./hidden.js";
 import { FLAME, SNOW } from "./icons.js";
 import { CATEGORIES, TWISTS, playingTeams, playerLabel } from "./setup.js";
 import { nextFromBag } from "./twists.js";
@@ -97,7 +97,11 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   let twist = null, prevTwist = null, twAt = 0, dur = 0, pauseAt = 0;   // Crazy Mode: this turn's twist, the one before, its clock
   const twistOf = (id) => TWISTS.find((t) => t.id === id);
 
-  const teamInfo = (id) => { const t = snap.teams.find((x) => x.id === id); return { id, name: t.name, color: t.color, logo: t.logo || "" }; };
+  const teamInfo = (id) => {
+    const t = snap.teams.find((x) => x.id === id);
+    const color = /^#[0-9a-f]{3,8}$/i.test(t.color || "") ? t.color : "#7b5cff";   // goes into style attributes (review v0.9)
+    return { id, name: t.name, color, logo: t.logo || "" };
+  };
   const player = (id) => { const p = snap.players.find((x) => x.id === id); return p ? { ...p, name: playerLabel(p) } : { name: "?", age: "adult" }; };
   const cvId = (i) => `${rid}t${run.index}w${i}`;
   const scores = () => snap.teams.map((t) => ({ ...teamInfo(t.id), score: run.scores[t.id] }));
@@ -151,8 +155,11 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     const t = run.turns[run.index];
     const s = getSetup();
     const count = snap.mode === "multi" ? snap.wordsPerTurn : 1;
-    const r = pickWords(visibleBank(bank), { age: player(t.playerId).age, categories: snap.settings.categories, used: s.usedWords, count });
+    const age = player(t.playerId).age;
+    const { pool, allHidden } = wordPool(bank, age);  // every word of the level hidden on this tablet → use them all
+    const r = pickWords(pool, { age, categories: snap.settings.categories, used: s.usedWords, count });
     if (!r.words.length) { toast("אין מילים לקבוצת הגיל הזו – בדקו את החיבור לאינטרנט ונסו שוב"); return; }
+    if (allHidden) toast("כל המילים של הרמה הזו הוסתרו – משתמשים בכולן (⚙️ ← 📚 כל המילים)");
     if (r.widened === "categories") toast("נגמרו המילים בקטגוריות שנבחרו – נוספו קטגוריות אחרות");
     if (r.widened === "reused") toast("נגמרו המילים החדשות – חוזרות מילים שכבר היו");
     updateSetup({ ...s, usedWords: [...new Set([...s.usedWords, ...r.words.map((x) => x.w)])] });
@@ -198,6 +205,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     twAt = relay.now();
     flash = null; mv = null;
     resetHc();
+    coolUntil = 0; clearTimeout(coolT); $("gGuessed").classList.remove("cool");   // a new turn: ✔ is ready at once (not in resetHc: that runs on every word move)
     only(null);
     setDrawUi(true);
     pauseAt = 0;
