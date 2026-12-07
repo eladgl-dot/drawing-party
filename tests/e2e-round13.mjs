@@ -22,7 +22,7 @@ const SETUP = { players: [{ id: "pa", name: "אבא", icon: "🦁", age: "adult"
 async function open(w, h, touch, { intro = false, setup = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: "he-IL", isMobile: touch, hasTouch: touch });
   await ctx.addInitScript(({ intro, setup }) => {
-    window.__dpAutoYes = true; window.__dpGuessCool = 0; window.__dpNoTv = true;
+    window.__dpAutoYes = true; window.__dpGuessCool = 0; window.__dpNoCard = true; window.__dpNoTv = true;
     if (sessionStorage.getItem("r13init")) return;            // only the first load: later reloads keep what the page stored
     sessionStorage.setItem("r13init", "1");
     localStorage.setItem("dp.howtoSeen", "1");

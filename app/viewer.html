@@ -24,10 +24,18 @@
   @keyframes pop{0%{opacity:0;transform:translate(-50%,2vh)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 
   /* live drawing HUD (mockup: tv-screens "ציור חי") */
-  .hud{position:absolute;top:2vh;right:2vw;left:2vw;display:flex;gap:1vw;align-items:flex-start;pointer-events:none;z-index:5}
+  .hud{position:absolute;top:2.6vh;right:2vw;left:2vw;display:flex;gap:1vw;align-items:flex-start;pointer-events:none;z-index:5}
   .team{background:var(--tc);color:#fff;border-radius:2vh;padding:1vh 2vw;font-size:4.2vh;font-weight:700;box-shadow:0 4px 14px #0003}
   .team small{font-weight:400;opacity:.85;font-size:2.9vh}
   .chip{background:var(--card);border:3px solid var(--line);border-radius:2vh;padding:.8vh 1.6vw;font-size:3.4vh;font-weight:700}
+  /* round 14 (bug B2): the top row never wraps; when it is too wide, fitHud() lowers --hs so the text gets smaller instead */
+  .hud>*{white-space:nowrap;flex:none}.hud>.sp{flex:1 1 0;min-width:0}
+  .hud .team{font-size:calc(4.2vh * var(--hs,1))}.hud .team small{font-size:calc(2.9vh * var(--hs,1))}
+  .hud .chip{font-size:calc(3.4vh * var(--hs,1))}.hud .clock{font-size:calc(7.8vh * var(--hs,1))}
+  /* round 14 (owner 2): a thin time bar along the very top edge, team colour, red in the last 20 s */
+  #hTbar{position:absolute;top:0;left:0;right:0;height:1.3vh;background:#0002;z-index:6}
+  #hTbar i{position:absolute;top:0;bottom:0;right:0;width:100%;background:var(--tc);transition:width .25s linear}
+  #hTbar.late i{background:#ff5a5f}
   .clock{background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:2vh;padding:.4vh 2vw;font-size:7.8vh;font-weight:800;box-shadow:0 4px 14px #0002}
   .clock.low{background:#ff5a5f;color:#fff;border-color:#ff5a5f}
   .scores{position:absolute;bottom:2vh;left:2vw;display:flex;gap:.8vw;z-index:5}
@@ -38,7 +46,10 @@
   .simflash small{display:block;font-size:4.4vh;font-weight:700;opacity:.92;margin-top:.6vh}
   @keyframes simfl{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-6deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08) rotate(-3deg)}
     25%,80%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-3deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(1) rotate(-3deg)}}
-  .cat{position:absolute;bottom:2vh;right:2vw;background:var(--card);border-radius:1.6vh;padding:.8vh 1.4vw;font-size:3.4vh;border:2px solid var(--line);z-index:5}
+  /* round 14 (owner 4A): no team scores while drawing; the category is one big pill in the middle */
+  .cat{position:absolute;bottom:2.4vh;left:50%;transform:translateX(-50%);background:#262a6e;color:#fff;border-radius:99px;padding:1vh 4vw;
+    font-size:6vh;font-weight:800;box-shadow:0 1vh 3vh #0003;white-space:nowrap;z-index:5;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+  .cat small{font-size:3.4vh;font-weight:500;opacity:.8;margin-inline-end:1vw}  /* always navy: it sits on the drawing board, which is white in light and dark TV */
   .emoji{position:absolute;left:50%;top:50%;font-size:22vh;filter:drop-shadow(0 8px 20px #0005);z-index:8;pointer-events:none;
     animation:flash 1.4s ease forwards}
   @keyframes flash{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}
@@ -162,7 +173,9 @@
   #sWin .trophy{font-size:9vh;line-height:1}
   #sWinWho{font-size:5.4vh;font-weight:900;line-height:1.1;overflow-wrap:anywhere}
   #sWinWho.long{font-size:4.2vh} #sWinWho.xlong{font-size:3.2vh}
-  #sWinBars .bar{font-size:3.2vh;margin:.6vh 0}
+  /* round 14 (bug B1): names in one column, bars in another, so equal scores get equal bars */
+  #sWinBars{display:grid;grid-template-columns:max-content 1fr;column-gap:1vw;align-items:center}
+  #sWinBars .bar{display:contents;font-size:3.2vh}#sWinBars .bar>span{font-size:3.2vh;font-weight:700;margin:.6vh 0}#sWinBars .bar .fill{margin:.6vh 0}
   #sWin{border-bottom:.3vh solid var(--line);padding-bottom:1.4vh}
   #scrShow.final #sWord{font-size:6.4vh} #scrShow.final #sTitle{font-size:3.2vh} #scrShow.final #sWho,#scrShow.final #sOk{font-size:3.6vh}
   #scrShow.final .qrbox canvas{width:22vh;height:22vh}
@@ -179,6 +192,7 @@
   <div class="clock" id="hClock" hidden></div>
 </div>
 <div class="scores" id="hScores" hidden></div>
+<div id="hTbar" hidden><i></i></div>
 <div class="cat" id="hCat" hidden></div>
 
 <div class="scr" id="wait"><b class="big">🎨 מסיבת ציורים</b><span id="waitText">מתחבר…</span></div>
@@ -465,7 +479,8 @@ relay.onState((st) => {
   if (st.team) document.documentElement.style.setProperty("--tc", col(st.team.color));   // on <html>: its background uses it too
   watch(LIVE.has(st.scr) ? st.cv : null);
   const live = st.scr === "draw" || st.scr === "pause";
-  $("hud").hidden = $("hScores").hidden = !live;
+  $("hud").hidden = !live;
+  $("hScores").hidden = true;                     // round 14 (owner 4A): scores only on pause / between / end
   $("hCat").hidden = true;
   $("dbg").hidden = !st.debug;                    // test info only in debug mode (owner round 9: none on the idle screen)
   if (st.scr !== "between") stopReplay();
@@ -501,7 +516,8 @@ relay.onState((st) => {
     $("hTw").textContent = twd ? `🤪 ${twd.icon} ${twd.label}` : "";
     $("hScores").innerHTML = scoreChips(st.scores);
     $("hCat").hidden = !st.cat || st.scr === "pause";
-    $("hCat").textContent = "קטגוריה: " + (st.cat || "");
+    $("hCat").innerHTML = `<small>קטגוריה</small>${esc(st.cat || "")}`;
+    fitHud();
     $("pauseWho").innerHTML = `🎨 התור של <bdi>${esc(st.player)}</bdi> · ${logo(st.team)}<bdi>${esc(st.team.name)}</bdi>`;
     $("pauseScores").innerHTML = st.scores.map((x) => `<div class="ps${x.id === st.team.id ? " now" : ""}" style="--c:${col(x.color)}">${logo(x)}<bdi>${esc(x.name)}</bdi> ${iso(x.score)}</div>`).join("");
     only(st.scr === "pause" ? "scrPause" : null);
@@ -660,16 +676,32 @@ function countTick() {
 function clockTick() {
   countTick();
   frameTick();
-  if (!S || !(S.scr === "draw" || S.scr === "pause") || !S.timerOn) { $("hClock").hidden = true; return; }
-  const rem = S.scr === "pause" ? S.left : S.ends - relay.now();
-  $("hClock").hidden = false;
+  if (!S || !(S.scr === "draw" || S.scr === "pause") || !S.timerOn) { $("hClock").hidden = $("hTbar").hidden = true; return; }
+  // round 14: hold = the drawer is reading the start card on the tablet; the clock waits at the full time
+  const rem = S.hold ? S.dur : S.scr === "pause" ? S.left : S.ends - relay.now();
+  const wasHidden = $("hClock").hidden;
+  $("hClock").hidden = $("hTbar").hidden = false;
+  $("hTbar").querySelector("i").style.width = (S.dur ? Math.max(0, Math.min(1, rem / S.dur)) * 100 : 100) + "%";
+  $("hTbar").classList.toggle("late", rem <= 20000 && S.dur > 20000 && !S.hold);
+  const cl = $("hClock").textContent.length;
+  if (wasHidden || cl !== fitLen) { fitLen = cl; fitHud(); }   // 10:00 → 9:59 changes the width
   $("hClock").textContent = iso(mmss(rem));
   $("hClock").classList.toggle("low", rem <= 10000);
   const sec = Math.ceil(rem / 1000);                // tick in the last 10 s (not while paused)
-  if (S.scr === "draw" && sec <= 10 && sec >= 1 && sec !== fxSec) { fxSec = sec; sfx.play(sec <= 3 ? "tickLast" : "tick"); }
+  if (S.scr === "draw" && !S.hold && sec <= 10 && sec >= 1 && sec !== fxSec) { fxSec = sec; sfx.play(sec <= 3 ? "tickLast" : "tick"); }
   if (sec > 10) fxSec = -1;
 }
 setInterval(clockTick, 200);
+// round 14 (bug B2): shrink the top row's text until it fits on one line (a long name + twist + gold + multi-word)
+let fitLen = 0;
+function fitHud() {
+  const h = $("hud");
+  if (h.hidden) return;
+  let s = 1;
+  h.style.setProperty("--hs", s);
+  while (s > 0.55 && h.scrollWidth > h.clientWidth + 1) { s -= 0.05; h.style.setProperty("--hs", s.toFixed(2)); }
+}
+addEventListener("resize", fitHud);
 
 // ---------- between turns: scores + a fast replay of each drawing, one after another, looping ----------
 // Owner answers 4A/5A/6/7A: each drawing replays in about 5 s (fast-forward look), its word pops up

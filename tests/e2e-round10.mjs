@@ -21,7 +21,7 @@ const ALL = process.env.TW ? process.env.TW.split(",") : ["oneLine", "rainbow", 
   "wiper", "cloudy", "puzzle", "inkLimit", "construction", "slippery"];
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); });
+await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; window.__dpNoCard = true; localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); });
 const tab = await ctx.newPage(); watchErrors(tab, "tablet");
 const setup = { v: 2,
   players: [{ id: "pa", name: "אבא", icon: "🦁", age: "adult" }, { id: "pb", name: "אמא", icon: "🐱", age: "adult" }, { id: "pc", name: "דנה", icon: "🦊", age: "adult" }],   // 3 players × 10 rounds = 30 turns (the test plays ~22)
@@ -123,7 +123,7 @@ ok("a second ✔ within 2 s is ignored", coolAtPress && (await T(() => JSON.stri
 await tab.waitForTimeout(2000);
 ok("✔ is ready again after 2 s", !(await T(() => document.getElementById("gGuessed").classList.contains("cool"))));
 await tab.click("#gGuessed");                              // the last word: the turn ends
-await T(() => { window.__dpGuessCool = 0; });
+await T(() => { window.__dpGuessCool = 0; window.__dpNoCard = true; });
 await tab.waitForSelector("#gBetween", { state: "visible", timeout: 4000 });
 await tv.waitForSelector("#scrBetween", { state: "visible", timeout: 3000 });
 await tab.waitForTimeout(3500);                            // turn X's replay is drawing word 1 (top-left) – leave now, as players do

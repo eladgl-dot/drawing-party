@@ -185,6 +185,7 @@ import { floodFill, dilate, encodeRuns } from "./js/fill.js";
 import { hitItem, MODEL_W, MODEL_H } from "./js/geom.js";
 import { initSetupScreen } from "./js/setup-screen.js";
 import { initPlay } from "./js/play.js";
+import { oldCanvases, pruneGallery } from "./js/cleanup.js";
 import { VERSION, serverVersion, hardRefresh, registerServiceWorker } from "./js/version.js";
 import { ask } from "./js/dialog.js";
 import { toolIcon } from "./js/icons.js";
@@ -1013,6 +1014,32 @@ play = initPlay({
 });
 play.idle("setup");
 welcome();
+// Round 14 (feature 1): the page reloaded in the middle of a game → offer to go on with it
+{
+  const g = play.saved();
+  if (g) {
+    const sc = g.snap.teams.map((t) => `${t.logo ? t.logo + " " : ""}${t.name} ⁦${g.run.scores[t.id] ?? 0}⁩`).join(" · ");
+    ask(`⏸ יש משחק באמצע – להמשיך?
+${sc}`, { yes: "▶ להמשיך", no: "משחק חדש", icon: "⏸" }).then((y) => {
+      if (!y) { play.forgetSaved(); return; }
+      play.resume(g);
+      if (relay.mode !== "local" && !tvThere()) toast("חברו את הטלוויזיה: לחצו על כפתור השידור 📺");
+    });
+  }
+}
+// Round 14 (owner 1B): delete this tablet's drawings older than a month (Firebase stays small). Once a day, in the background.
+(async () => {
+  try {
+    const now = Date.now(), last = Number(localStorage.getItem("dp.cleanAt")) || 0;
+    if (now - last < 86400e3 && !window.__dpCleanNow) return;
+    const old = oldCanvases(await relay.listCanvases(), now);
+    if (old.length) await relay.removeCanvases(old);
+    const s = setupScreen.setup, kept = pruneGallery(s.gallery, now);
+    if (kept.length !== (s.gallery || []).length && !play.running) setupScreen.update({ ...s, gallery: kept });
+    localStorage.setItem("dp.cleanAt", String(now));
+    if (old.length) console.info("cleanup: deleted", old.length, "old drawings");
+  } catch (e) { console.warn("cleanup failed", e); }   // try again next start
+})();
 // Upright touch screen: "turn sideways" page (CSS shows it, round 13 owner 3A). ⛶ = full screen + lock sideways (Android Chrome).
 {
   const full = $("rotFull");

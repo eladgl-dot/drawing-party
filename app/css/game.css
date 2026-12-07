@@ -222,3 +222,47 @@ body.running .corner{left:164px}
 @media (orientation:landscape) and (max-height:500px) and (max-width:960px){#zoomTip{font-size:16px;padding:7px 14px}}
 /* review round 13: the shapes-only twist turns #barShapes on with 2 ids – keep its buttons in the phone tool grid */
 @media (orientation:landscape) and (max-height:500px) and (max-width:960px){ .tw-shapesOnly #tbar #barShapes{display:contents} }
+
+/* ---------- round 14 (mockup 2026-12-07-round14.html, section 0) ---------- */
+/* the word: white pill with a yellow frame and a small grey "ציירו:" before it (owner 3A: small, no pen) */
+.gword{background:#fff;color:#1f2140;border:3px solid #ffd166;padding-top:0;padding-bottom:0;box-shadow:0 0 12px 2px #ffd16666,0 4px 14px #0005}
+.gword small{color:#6b6f8f;opacity:1}
+.gword .lbl{font-size:.42em;font-weight:700;color:#6b6f8f;margin-inline-end:.35em;vertical-align:middle}
+.gtop.multi .gword .lbl{font-size:.5em}
+.gword.golden .lbl,.gword.golden small{color:#6b4a00}
+/* a soft glow pulse when the turn starts (the card has just landed in it) */
+.gword.glow{animation:wglow 2.2s ease-out}
+@keyframes wglow{0%{box-shadow:0 0 34px 14px #ffd166dd,0 4px 14px #0005}40%{box-shadow:0 0 12px 2px #ffd16666,0 4px 14px #0005}
+  65%{box-shadow:0 0 26px 9px #ffd166aa,0 4px 14px #0005}100%{box-shadow:0 0 12px 2px #ffd16666,0 4px 14px #0005}}
+/* the thin time bar along the very top edge (owner 2): team colour, red in the last 20 s */
+.gtbar{position:fixed;top:0;left:0;right:0;height:6px;background:#ffffff18;z-index:6;pointer-events:none}
+.gtbar i{position:absolute;top:0;bottom:0;right:0;width:100%;background:var(--tc,#7b5cff);transition:width .25s linear}
+.gtbar.late i{background:#ff5a5f}
+/* game buttons wait (dimmed) while the start card shows */
+#gActs.wait{opacity:.35;pointer-events:none}
+/* start-of-turn card: the word(s) big; "התחל לצייר" starts the clock and the card flies into the word pill */
+.gcard{position:fixed;inset:0;z-index:15;display:grid;place-items:center;background:#0009;transition:background .5s}
+.gcard .gc-in{background:#fff;color:#1f2140;border:8px solid #ffd166;border-radius:26px;padding:26px 56px;text-align:center;box-shadow:0 18px 50px #000a;
+  max-width:86vw;transition:transform .55s cubic-bezier(.5,0,.3,1),opacity .55s}
+.gcard .gc-l{font-size:28px;font-weight:800;color:#7b5cff}
+.gcard .gc-w{font-size:clamp(56px,11vw,120px);font-weight:900;line-height:1.05;margin:6px 0;overflow-wrap:anywhere}
+.gcard .gc-w.many{display:flex;flex-direction:column;gap:4px;font-size:clamp(40px,6vw,72px)}
+.gcard .gc-w .gold{color:#b8860b}
+.gcard .gc-c{font-size:24px;color:#6b6f8f}
+.gcard .gc-go{margin-top:18px;background:#7b5cff;color:#fff;border:0;border-radius:18px;padding:14px 48px;font-size:32px;font-weight:800;box-shadow:0 6px 0 #0003}
+.gcard .gc-go:active{transform:translateY(3px);box-shadow:0 3px 0 #0003}
+.gcard .gc-t{margin-top:12px;font-size:20px;color:#6b6f8f}
+.gcard.fly{background:#0000;pointer-events:none}
+.gcard.fly .gc-in{transform:translate(var(--dx,0),var(--dy,0)) scale(var(--sc,.3));opacity:0}
+@media (orientation:landscape) and (max-height:500px) and (max-width:960px){
+  .gword{border-width:3px}
+  .gword .lbl{font-size:12px}
+  .gtbar{height:4px}
+  .gcard .gc-in{padding:12px 30px;border-width:5px}
+  .gcard .gc-l{font-size:18px}
+  .gcard .gc-w{font-size:56px}
+  .gcard .gc-w.many{font-size:30px}
+  .gcard .gc-c{font-size:16px}
+  .gcard .gc-go{font-size:22px;padding:8px 30px;margin-top:10px}
+  .gcard .gc-t{font-size:14px;margin-top:6px}
+}

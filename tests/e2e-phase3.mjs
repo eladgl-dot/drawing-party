@@ -13,7 +13,7 @@ const ok = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"} $
 
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; });   // in-app yes/no questions answer "yes"
+await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; window.__dpNoCard = true; });   // in-app yes/no questions answer "yes"
 await ctx.addInitScript(() => { localStorage.setItem("dp.howtoSeen", "1"); localStorage.setItem("dp.introSeen", "1"); });   // no first-visit pop-up in tests
 const errors = [];
 function watchErrors(p, tag) {
@@ -81,7 +81,7 @@ ok("3 different words picked", new Set(w1).size === 3, w1.join(","));
 ok("no secret word on TV during countdown", (await tvLeaks(w1)).length === 0);
 await tab.waitForSelector("#gCount", { state: "hidden", timeout: 6000 });
 await tv.waitForSelector("#hud", { state: "visible", timeout: 3000 });
-ok("tablet shows word 1 at the top", (await tab.textContent("#gWord")).startsWith(w1[0]));
+ok("tablet shows word 1 at the top", (await tab.textContent("#gWord")).replace(/^ציירו:/, "").startsWith(w1[0]));
 const t0 = plain(await tab.textContent("#gTimer"));
 ok("3 words → 3 × 60 s on the clock", /^(3:00|2:5\d)$/.test(t0), t0);
 ok("word is large (≥ 40px)", (await tab.$eval("#gWord", (e) => parseFloat(getComputedStyle(e).fontSize))) >= 40);
@@ -102,7 +102,7 @@ await shot(tv, "p3-tv-draw");
 
 await tab.click("#gSkip");
 await tv.waitForTimeout(300);
-ok("skip: tablet moves to word 2 with an empty canvas", (await tab.textContent("#gWord")).startsWith(w1[1]) && (await T(() => window.__dp.board.model.visible().length)) === 0);
+ok("skip: tablet moves to word 2 with an empty canvas", (await tab.textContent("#gWord")).replace(/^ציירו:/, "").startsWith(w1[1]) && (await T(() => window.__dp.board.model.visible().length)) === 0);
 ok("skip: TV shows the new empty canvas", (await tvItems()) === 0 && (await V(() => window.__dp.cv)) !== cv1);
 await stroke(0.6, 0.2, 0.8, 0.8);
 await stroke(0.1, 0.8, 0.3, 0.9);
@@ -110,7 +110,7 @@ ok("TV shows word 2's two lines", (await tvItems()) === 2);
 
 await tab.click("#gBack");
 await tv.waitForTimeout(400);
-ok("back: word 1 and its drawing return on the tablet", (await tab.textContent("#gWord")).startsWith(w1[0]) && (await T(() => window.__dp.board.model.visible().length)) === 1);
+ok("back: word 1 and its drawing return on the tablet", (await tab.textContent("#gWord")).replace(/^ציירו:/, "").startsWith(w1[0]) && (await T(() => window.__dp.board.model.visible().length)) === 1);
 ok("back: TV shows word 1's drawing again", (await tvItems()) === 1);
 
 await tab.click("#gHot");

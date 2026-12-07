@@ -4,6 +4,7 @@
 //   relay.watchCanvas(cv, cb)    viewer: cb(msg) for every op of that canvas, old ones first; returns stop()
 //   relay.loadCanvas(cv)         all ops of a canvas once (Promise<msg[]>); local mode: tablet's memory only
 //   relay.clearCanvases()        tablet: delete all stored drawings of this session (new run)
+//   relay.listCanvases() / removeCanvases(ids)   tablet: canvas ids of this session / delete some (round 14 cleanup)
 //   relay.setState(state)        tablet: the small game state the TV shows (never the secret word mid-turn)
 //   relay.onState(cb)            viewer: cb(state) now and on every change
 //   relay.loadState()            tablet: the stored state (Promise), to resume after a reload
@@ -59,6 +60,8 @@ function localRelay(sessionId, role) {
     },
     loadCanvas: (cv) => Promise.resolve([...(canvases.get(cv) || [])]),
     clearCanvases() { canvases.clear(); return Promise.resolve(); },
+    listCanvases: () => Promise.resolve([...canvases.keys()]),
+    removeCanvases(ids) { ids.forEach((id) => canvases.delete(id)); return Promise.resolve(); },
     setState(s) { state = s; ch.postMessage({ k: "state", state: s }); return Promise.resolve(); },
     onState(cb) { stateSubs.push(cb); if (state) cb(state); },
     loadState: () => Promise.resolve(null),
@@ -119,6 +122,15 @@ async function firebaseRelay({ sessionId, role, firebaseConfig }) {
       return out;
     },
     clearCanvases: () => db.remove(ref("canvas")),   // rejects on failure: the gallery keeps its list then
+    // round 14 cleanup: only the canvas ids (REST "shallow"), not the drawings themselves
+    async listCanvases() {
+      const token = await auth.currentUser.getIdToken();
+      const url = `${String(firebaseConfig.databaseURL).replace(/\/$/, "")}/${base}/canvas.json?shallow=true&auth=${encodeURIComponent(token)}`;
+      const r = await fetch(url);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return Object.keys((await r.json()) || {});
+    },
+    removeCanvases: (ids) => db.update(ref("canvas"), Object.fromEntries(ids.map((id) => [id, null]))),
     setState: (s) => guard(() => db.set(ref("state"), s)),
     onState(cb) { db.onValue(ref("state"), (s) => { if (s.exists()) cb(s.val()); }); },
     loadState: async () => (await db.get(ref("state"))).val(),

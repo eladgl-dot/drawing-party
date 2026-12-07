@@ -18,7 +18,7 @@ const watchErrors = (p, tag) => {
 };
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); });
+await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; window.__dpNoCard = true; localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); });
 const tab = await ctx.newPage(); watchErrors(tab, "tablet");
 const setup = { v: 2,
   players: [{ id: "pa", name: "אבא", icon: "🦁", age: "adult" }, { id: "pb", name: "נועה", icon: "🐻", age: "g36" },

@@ -14,7 +14,7 @@ const bail = (e) => { console.log(results.join("\n")); console.log("STOPPED:", e
 process.on("uncaughtException", bail); process.on("unhandledRejection", bail);
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL" });
-await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); });
+await ctx.addInitScript(() => { window.__dpAutoYes = true; window.__dpGuessCool = 0; window.__dpNoCard = true; localStorage.setItem("dp.howtoSeen", "1"), localStorage.setItem("dp.introSeen", "1"); });
 const tab = await ctx.newPage();
 tab.on("pageerror", (e) => errors.push("pageerror: " + e.message));
 await tab.goto(BASE + "?local");
@@ -84,7 +84,7 @@ const setup = { v: 2,
   teams: [{ id: "t1", name: "האדומים", color: "#ff5a5f", logo: "🔥", players: ["pa"] }, { id: "t2", name: "הכחולים", color: "#2d9cff", logo: "🚀", players: ["pb"] }],
   mode: "multi", wordsPerTurn: 3, cycles: 1, crazy: false,
   settings: { golden: false, timerOn: false, hotCold: true, sounds: false }, usedWords: [] };
-await tab.evaluate(([s, hide]) => { localStorage.setItem("dp.setup", JSON.stringify(s)); localStorage.setItem("dp.hiddenWords", JSON.stringify(hide)); },
+await tab.evaluate(([s, hide]) => { localStorage.removeItem("dp.run"); localStorage.setItem("dp.setup", JSON.stringify(s)); localStorage.setItem("dp.hiddenWords", JSON.stringify(hide)); },
   [setup, kWords.slice(3)]);
 await tab.reload();
 await tab.waitForFunction(() => window.__dp && window.__dp.play);
@@ -129,10 +129,10 @@ await tab.waitForSelector("#gPass", { state: "visible" });
 await tab.click("#gReady");
 await tab.waitForSelector("#gCount", { state: "hidden", timeout: 8000 });
 ok("next turn: ✔ is ready at once (no rest carried over)", !(await tab.evaluate(() => document.getElementById("gGuessed").classList.contains("cool"))));
-await tab.evaluate(() => { window.__dpGuessCool = 0; });
+await tab.evaluate(() => { window.__dpGuessCool = 0; window.__dpNoCard = true; });
 
 // ---------- review v0.9: every word of the level hidden → the level still plays, the tablet says why ----------
-await tab.evaluate(([s, hide]) => { localStorage.setItem("dp.setup", JSON.stringify(s)); localStorage.setItem("dp.hiddenWords", JSON.stringify(hide)); },
+await tab.evaluate(([s, hide]) => { localStorage.removeItem("dp.run"); localStorage.setItem("dp.setup", JSON.stringify(s)); localStorage.setItem("dp.hiddenWords", JSON.stringify(hide)); },
   [setup, kWords]);
 await tab.reload();
 await tab.waitForFunction(() => window.__dp && window.__dp.play);

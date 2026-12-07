@@ -22,6 +22,7 @@ export const mmss = (ms) => {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 };
 const COUNT_MS = 3000;
+export const SAVE_KEY = "dp.run";                 // round 14: the running game, to continue after a reload
 const GOLD_BG = "radial-gradient(circle at 50% 45%, #fff3b0, #f5c518 45%, #b8860b 100%)";   // golden word turn start
 
 export const CRAZY_BONUS = 30;                    // Crazy Mode: every turn gets 30 s more (owner round 8)
@@ -44,7 +45,10 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
       <button class="act give" id="gGiveUp" title="ויתור על המילה">🏳️ ויתור</button>
       <button class="act" id="gEnd">⏹ סיום תור</button>
     </div>
-    <div class="hcflash" id="gFlash" hidden></div>`);
+    <div class="hcflash" id="gFlash" hidden></div>
+    <div class="gtbar" id="gTbar" hidden><i></i></div>
+    <div class="gcard" id="gCard" hidden><div class="gc-in"><div class="gc-l">המילה שלך – ציירו:</div><div class="gc-w" id="gCardW"></div>
+      <div class="gc-c" id="gCardC"></div><button class="gc-go" id="gCardGo">התחל לצייר</button><div class="gc-t">בלי מילים ובלי אותיות!</div></div></div>`);
   document.body.insertAdjacentHTML("beforeend", `
     <div class="gscr" id="gPass" hidden>
       <div class="sub">תנו את הטאבלט ל־</div><div class="who" id="gPassWho"></div>
@@ -94,6 +98,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   let tvLost = false, noTvOk = false;     // TV disconnected / players chose to go on without it
   let hc = { hot: 0, cold: 0, sim: 0 };   // hot/cold/similar-word presses on this word (badge on the button)
   let mv = null;                          // last move between words this turn {k:"skip"|"back"|"giveUp", n, at} – the TV says it (round 10)
+  let flyT = 0;                           // the start card's 600 ms flight into the word pill
   let twist = null, prevTwist = null, twAt = 0, dur = 0, pauseAt = 0;   // Crazy Mode: this turn's twist, the one before, its clock
   const twistOf = (id) => TWISTS.find((t) => t.id === id);
 
@@ -137,8 +142,30 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     toPass();
   }
 
+  // ---------- resume after a reload (round 14, feature 1) ----------
+  // The run is saved on this tablet at each "pass the tablet" and between-turns screen. A turn cut off by a reload
+  // was never applied, so it is replayed by the same player with a new word and nothing counts twice.
+  // pick: the words drawn for the turn now running; a reload puts them back in the deck (review r14)
+  function save(pick = []) {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, at: Date.now(), snap, run, rid, prevTwist, pick })); } catch {}
+  }
+  function forget() { try { localStorage.removeItem(SAVE_KEY); } catch {} }
+  function resumeSaved(g) {
+    snap = g.snap; run = g.run; rid = g.rid; prevTwist = g.prevTwist || null;
+    if (g.pick && g.pick.length) {                // the cut-off turn's words go back to the deck
+      const s = getSetup(), back = new Set(g.pick);
+      updateSetup({ ...s, usedWords: s.usedWords.filter((w) => !back.has(w)) });
+    }
+    tvLost = false; noTvOk = false; pausedFrom = null; twist = null; turn = null;
+    forgetCanvases();
+    guardOn();
+    showScreen("draw");
+    if (runOver(run)) toWin(); else toPass();
+  }
+
   function toPass() {
     phase = "pass";
+    save();
     setDrawUi(false);
     const t = run.turns[run.index], c = common();
     $("gPass").style.background = `linear-gradient(135deg, #ffffff00, #ffffff40), ${c.team.color}`;
@@ -171,6 +198,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
       run.twBag = n.bag; twist = n.id;
     } else twist = snap.crazy ? window.__dpTwist : null;                  // __dpTwist: tests
     if (twist) prevTwist = twist;
+    save(r.words.map((x) => x.w));
     phase = "count";
     setDrawUi(false);
     goAt = relay.now() + COUNT_MS;
@@ -195,13 +223,15 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     }, 100);
   }
 
+  // Round 14 (owner 3A): after 3-2-1 the board shows with a big card of the word(s); the clock waits ("hold")
+  // until the drawer taps "התחל לצייר", then the card shrinks into the word pill and the turn starts.
   function beginDraw() {
     clearInterval(tick);
-    phase = "draw";
+    phase = "card";
     timerOn = snap.settings.timerOn;
     const secs = turnSeconds(snap.settings.timer[player(run.turns[run.index].playerId).age], turn.words.length, snap.crazy ? CRAZY_BONUS : 0);
-    ends = timerOn ? relay.now() + secs * 1000 : 0;
     dur = timerOn ? secs * 1000 : 0;
+    ends = timerOn ? relay.now() + dur : 0;
     twAt = relay.now();
     flash = null; mv = null;
     resetHc();
@@ -210,19 +240,62 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     setDrawUi(true);
     pauseAt = 0;
     resetTools();
-    setTwist(twist, { at: twAt, state: () => ({ timerOn, dur, ends, left, twAt, pauseAt, scr: phase === "pause" ? "pause" : "draw" }) });
     openCanvas(cvId(turn.cur));
     showTurn();
+    timerShow(dur);
+    if (window.__dpNoCard) return go();             // tests: straight into the turn
+    const ws = turn.words;
+    $("gCardW").innerHTML = ws.map((x) => `<span${x.gold ? ' class="gold"' : ""}>${x.gold ? "⭐ " : ""}${esc(x.w)}</span>`).join("");
+    $("gCardW").classList.toggle("many", ws.length > 1);
+    $("gCardC").textContent = ws.length > 1 ? `${ws.length} מילים · מתחילים מהראשונה` : "קטגוריה: " + catLabel(ws[0].cat);
+    const c = $("gCard");
+    c.classList.remove("fly"); c.style.removeProperty("--dx"); c.style.removeProperty("--dy");
+    c.hidden = false;
+  }
+  function go() {
+    if (phase !== "card") return;
+    const c = $("gCard");
+    if (!c.hidden && !window.__dpNoCard) {
+      const a = c.querySelector(".gc-in").getBoundingClientRect(), b = $("gWord").getBoundingClientRect();
+      c.style.setProperty("--dx", (b.left + b.width / 2 - (a.left + a.width / 2)) + "px");
+      c.style.setProperty("--dy", (b.top + b.height / 2 - (a.top + a.height / 2)) + "px");
+      c.style.setProperty("--sc", Math.max(0.15, Math.min(0.6, b.width / a.width)).toFixed(2));
+      c.classList.add("fly");
+      phase = "flying";
+      flyT = setTimeout(() => { c.hidden = true; c.classList.remove("fly"); startClock(); }, 600);
+      return;
+    }
+    c.hidden = true;
+    startClock();
+  }
+  function startClock() {
+    if (phase !== "card" && phase !== "flying") return;
+    phase = "draw";
+    ends = timerOn ? relay.now() + dur : 0;
+    twAt = relay.now();
+    setDrawUi(true);
+    $("gWord").classList.remove("glow"); void $("gWord").offsetWidth; $("gWord").classList.add("glow");
+    setTwist(twist, { at: twAt, state: () => ({ timerOn, dur, ends, left, twAt, pauseAt, scr: phase === "pause" ? "pause" : "draw" }) });
+    publishDraw();
     onDrawStart();                                  // e.g. the two-finger zoom tip (round 13)
     tick = setInterval(onTick, 200);
     onTick();
+    if (tvLost && !noTvOk) pause();               // the TV dropped while the card showed (review r14)
+  }
+  // the number clock and the thin bar on the top edge (round 14, owner 2): team colour, red in the last 20 s
+  function timerShow(rem) {
+    $("gTimer").textContent = iso(mmss(rem));
+    $("gTimer").classList.toggle("low", rem <= 10000);
+    $("gTbar").hidden = !timerOn;
+    $("gTbar").style.setProperty("--tc", run ? common().team.color : "#7b5cff");
+    $("gTbar").firstElementChild.style.width = (dur ? Math.max(0, Math.min(1, rem / dur)) * 100 : 100) + "%";
+    $("gTbar").classList.toggle("late", rem <= 20000 && dur > 20000 && phase === "draw");
   }
 
   function onTick() {
     if (phase !== "draw" || !timerOn) return;
     const rem = ends - relay.now();
-    $("gTimer").textContent = iso(mmss(rem));
-    $("gTimer").classList.toggle("low", rem <= 10000);
+    timerShow(rem);
     const sec = Math.ceil(rem / 1000);
     if (sec <= 10 && sec >= 1 && sec !== lastSec) { lastSec = sec; sfx.play(sec <= 3 ? "tickLast" : "tick"); }
     if (sec > 10) lastSec = -1;
@@ -234,7 +307,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     // multi-word: ▶ previous and ◀ next sit on each side of the word; the count goes under the word
     const count = n > 1 ? ` · מילה ${iso(turn.cur + 1 + " / " + n)}` + (done ? ` · ✔ ${iso(done)}` : "") : "";
     const tw = twistOf(twist), twTxt = tw ? `${tw.icon} ${esc(tw.label)} · ` : "";
-    $("gWord").innerHTML = `${w.gold ? "⭐ " : ""}${esc(w.w)}<small><span id="gWi">${w.gold ? "מילת זהב " + iso("×2") + " · " : ""}${twTxt}${esc(catLabel(w.cat))}${count}</span></small>`;
+    $("gWord").innerHTML = `<span class="wrow"><span class="lbl">ציירו:</span>${w.gold ? "⭐ " : ""}${esc(w.w)}</span><small><span id="gWi">${w.gold ? "מילת זהב " + iso("×2") + " · " : ""}${twTxt}${esc(catLabel(w.cat))}${count}</span></small>`;
     $("gWord").classList.toggle("golden", !!w.gold);
     $("gBack").hidden = $("gSkip").hidden = n < 2;
     $("gTop").classList.toggle("multi", n > 1);
@@ -249,8 +322,9 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     const w = currentWord(turn), n = turn.words.length;
     publish({
       scr: phase === "pause" ? "pause" : "draw", ...common(), cv: cvId(turn.cur),
+      hold: phase === "card" || phase === "flying",   // round 14: the TV clock waits while the start card shows
       timerOn, ends, left, wi: turn.cur + 1, wn: n, done: turn.words.filter((x) => x.status === "guessed").length,
-      cat: settings().showCategory ? catLabel(w.cat) : null, flash, mv, tw: twist, twAt, dur, pauseAt, gold: !!w.gold,
+      cat: settings().showCategory ? catLabel(w.cat) : null, flash, mv, tw: phase === "card" || phase === "flying" ? null : twist, twAt, dur, pauseAt, gold: !!w.gold,
     });
   }
 
@@ -283,6 +357,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     $("gResWords").innerHTML = result.words.map((x) =>
       `<span dir="auto" class="${x.status === "guessed" ? "yes" : "no"}">${x.status === "guessed" ? "✔" : "✖"} ${x.gold ? "⭐ " : ""}${esc(x.w)}</span>`).join("");
     saveToGallery(before, words, result);
+    save();
     bars($("gBars"));
     const over = runOver(run);
     const nx = over ? null : run.turns[run.index];
@@ -323,6 +398,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     clearInterval(tick);
     setTwist(null);
     phase = "win";
+    forget();
     setDrawUi(false);
     const st = standings(run);
     const names = st.winners.map((id) => teamInfo(id).name);
@@ -343,6 +419,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
     setTwist(null);
     clearInterval(tick);
     phase = "idle"; run = null; turn = null;
+    forget();
     tvLost = false; noTvOk = false;
     guardOff();
     setDrawUi(false);
@@ -413,6 +490,7 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   // ---------- buttons ----------
   $("gReady").onclick = ready;
+  $("gCardGo").onclick = go;
   // Owner round 10: after ✔ the button rests 2 s (a bar drains across it), so a double tap does not skip a word.
   // window.__dpGuessCool: tests set it (0 = off).
   let coolUntil = 0, coolT = 0;
@@ -486,9 +564,12 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
   }
 
   function setDrawUi(on) {
+    if (!on) { $("gCard").hidden = true; clearTimeout(flyT); }
     $("gTop").hidden = $("gActs").hidden = !on;
     // ⏸ stays on every screen of a running game except the countdown, the pause menu and the winner screen
-    $("gPause").hidden = !run || phase === "count" || phase === "win" || phase === "pause";
+    $("gPause").hidden = !run || phase === "count" || phase === "card" || phase === "flying" || phase === "win" || phase === "pause";
+    $("gTbar").hidden = !on || !timerOn;
+    $("gActs").classList.toggle("wait", phase === "card" || phase === "flying");   // no ✔ / give up before the turn starts
     $("home").hidden = !!run;                    // during a run, leave through ⏸ → exit
     $("setBtn").hidden = !!run || !settings().debug;   // test options: only in debug mode, never in a game
     document.body.classList.toggle("running", !!run);
@@ -530,6 +611,16 @@ export function initPlay({ relay, bank, getSetup, updateSetup, openCanvas, forge
 
   return {
     start,
+    /** A game this tablet left in the middle (page reload), or null. Older than 12 hours = forgotten. */
+    saved() {
+      try {
+        const g = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+        if (!g || g.v !== 1 || !g.run || !g.snap || Date.now() - g.at > 12 * 3600e3) { forget(); return null; }
+        return g;
+      } catch { forget(); return null; }
+    },
+    resume: (g) => { if (!run) resumeSaved(g); },
+    forgetSaved: forget,
     tvLost: onTvLost,
     tvBack: onTvBack,
     get phase() { return phase; },
